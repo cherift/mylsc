@@ -59,9 +59,12 @@ enum GpsPeriod {
 
 /// Lecture d'un trajet : tracé, arrêts, pesées / pleins, animation et indicateurs.
 class GpsPlaybackScreen extends ConsumerStatefulWidget {
-  const GpsPlaybackScreen({required this.device, super.key});
+  const GpsPlaybackScreen({required this.device, super.key, this.initialRange});
 
   final GpsDeviceModel device;
+
+  /// Période à ouvrir (depuis les Statistiques) ; par défaut, aujourd'hui.
+  final DateTimeRange? initialRange;
 
   @override
   ConsumerState<GpsPlaybackScreen> createState() => _GpsPlaybackScreenState();
@@ -89,6 +92,13 @@ class _GpsPlaybackScreenState extends ConsumerState<GpsPlaybackScreen> {
   @override
   void initState() {
     super.initState();
+    final initial = widget.initialRange;
+    if (initial != null) {
+      _period = GpsPeriod.custom;
+      _from = initial.start;
+      _to = initial.end;
+      return;
+    }
     final (from, to) = _period.range(DateTime.now());
     _from = from;
     _to = to;

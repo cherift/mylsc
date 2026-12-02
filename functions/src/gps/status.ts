@@ -16,8 +16,44 @@ export type GpsVehicleStatus =
 export const INACTIVE_AFTER_MS = 24 * 3600_000;
 /** Sans communication depuis plus longtemps que ce seuil : "hors ligne". */
 export const OFFLINE_AFTER_MS = 30 * 60_000;
+/**
+ * Immobile, contact mis : "ralenti" pendant ce délai seulement, puis "arrêté".
+ * Beaucoup de balises renvoient le contact mis en permanence (fil ACC sur
+ * l'alimentation permanente, contact laissé) : sans limite, un camion garé
+ * resterait "ralenti" indéfiniment.
+ */
+export const IDLE_MAX_MS = 10 * 60_000;
 
-export function computeStatus(car: MonitorCar, now = Date.now()): GpsVehicleStatus {
+/** Statuts d'un camion immobile : passer de l'un à l'autre ne remet pas « depuis » à zéro. */
+export const STATIONARY_STATUSES: ReadonlySet<GpsVehicleStatus> = new Set(["ralenti", "arrete", "inactif"]);
+
+/** La balise indique-t-elle un déplacement ? (`runStatus` 2/3, ou vitesse > 3 km/h à défaut) */
+export function isMoving(car: MonitorCar): boolean {
+  const s = car.carStatus;
+  if (!s) return false;
+  if (s.runStatus === 2 || s.runStatus === 3) return true;
+  if (s.runStatus == null) return (s.speed ?? 0) > 3;
+  return false;
+}
+
+/**
+ * Début de l'immobilisation (epoch ms), ou null si le camion roule.
+ * Priorité à `staticTime` de WhatsGPS (heure du dernier arrêt, comme le portail) ;
+ * à défaut, l'heure gardée au passage précédent ; sinon maintenant (premier arrêt vu).
+ */
+export function computeStoppedSince(car: MonitorCar, prevStoppedSince: number | null | undefined, now = Date.now()): number | null {
+  if (isMoving(car)) return null;
+  const st = car.carStatus?.staticTime;
+  if (typeof st === "number" && st > 0 && st <= now + 60_000) return Math.min(st, now);
+  if (typeof prevStoppedSince === "number" && prevStoppedSince > 0) return prevStoppedSince;
+  return now;
+}
+
+/**
+ * [stoppedSince] : début de l'immobilisation (voir `computeStoppedSince`) ; absent,
+ * on retombe sur `staticTime` puis `pointTime`.
+ */
+export function computeStatus(car: MonitorCar, now = Date.now(), stoppedSince?: number | null): GpsVehicleStatus {
   const s = car.carStatus;
   if (car.active === 0) return "inactif";
   if (!s || !isValidPosition(s.lat, s.lon) || !s.pointTime) return "aucuneDonnee";
@@ -25,24 +61,43 @@ export function computeStatus(car: MonitorCar, now = Date.now()): GpsVehicleStat
   const lastContact = s.heartTime ?? s.pointTime;
   if (s.online === 0 || now - lastContact > OFFLINE_AFTER_MS) return "horsLigne";
 
-  const stoppedFor = now - (s.staticTime ?? s.pointTime);
+  const stoppedFor = now - (stoppedSince ?? s.staticTime ?? s.pointTime);
+  const stationary = (idle: boolean): GpsVehicleStatus => {
+    if (stoppedFor > INACTIVE_AFTER_MS) return "inactif";
+    return idle && stoppedFor <= IDLE_MAX_MS ? "ralenti" : "arrete";
+  };
   switch (s.runStatus) {
     case 2:
     case 3:
       return "enMouvement";
     case 4:
-      return "ralenti";
+      return stationary(true);
     case 1:
       // Arrêt : on suit le portail (runStatus), même si le contact est mis
-      return stoppedFor > INACTIVE_AFTER_MS ? "inactif" : "arrete";
+      return stationary(false);
     case 0:
       return "aucuneDonnee";
     default:
       // runStatus absent : déduction à partir de la vitesse et du contact
       if ((s.speed ?? 0) > 3) return "enMouvement";
-      if (s.accStatus === 1) return "ralenti";
-      return stoppedFor > INACTIVE_AFTER_MS ? "inactif" : "arrete";
+      return stationary(s.accStatus === 1);
   }
+}
+
+/**
+ * « Depuis » affiché : début de l'immobilisation pour un camion immobile (même
+ * s'il passe de ralenti à arrêté), sinon heure du dernier changement de statut.
+ */
+export function computeStatusSince(
+  status: GpsVehicleStatus,
+  prevStatus: string | undefined,
+  prevSinceMs: number | undefined,
+  stoppedSince: number | null,
+  now = Date.now(),
+): number {
+  if (STATIONARY_STATUSES.has(status) && stoppedSince !== null) return stoppedSince;
+  if (prevStatus === status && prevSinceMs !== undefined) return prevSinceMs;
+  return now;
 }
 
 /**

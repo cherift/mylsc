@@ -7,9 +7,12 @@ import '../../../../core/theme/app_theme.dart';
 import '../providers/gps_providers.dart';
 import '../widgets/gps_alerts_view.dart';
 import '../widgets/gps_live_view.dart';
+import '../widgets/gps_shares_view.dart';
+import '../widgets/gps_stats_view.dart';
 import '../widgets/gps_zones_view.dart';
 
-/// Module « Suivi GPS » (menu index 3) : suivi en temps réel, alertes et zones.
+/// Module « Suivi GPS » (menu index 3) : suivi en temps réel, alertes, zones, rapports
+/// et, pour la direction, partages du suivi avec une équipe externe.
 class GpsTrackingScreen extends ConsumerStatefulWidget {
   const GpsTrackingScreen({super.key});
 
@@ -18,12 +21,29 @@ class GpsTrackingScreen extends ConsumerStatefulWidget {
 }
 
 class _GpsTrackingScreenState extends ConsumerState<GpsTrackingScreen>
-    with SingleTickerProviderStateMixin {
-  late final TabController _tabs = TabController(length: 3, vsync: this);
+    with TickerProviderStateMixin {
+  TabController? _tabs;
+  int _length = 0;
+
+  /// L'onglet « Partages » n'existe que pour la direction : le contrôleur suit le
+  /// nombre d'onglets (l'ancien est libéré après l'image, une fois détaché).
+  TabController _controller(int length) {
+    final current = _tabs;
+    if (current != null && _length == length) return current;
+    final next = TabController(
+      length: length,
+      vsync: this,
+      initialIndex: (current?.index ?? 0).clamp(0, length - 1),
+    );
+    if (current != null) WidgetsBinding.instance.addPostFrameCallback((_) => current.dispose());
+    _tabs = next;
+    _length = length;
+    return next;
+  }
 
   @override
   void dispose() {
-    _tabs.dispose();
+    _tabs?.dispose();
     super.dispose();
   }
 
@@ -31,6 +51,8 @@ class _GpsTrackingScreenState extends ConsumerState<GpsTrackingScreen>
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final unread = ref.watch(gpsUnreadAlertsCountProvider);
+    final canShare = ref.watch(gpsCanShareProvider);
+    final tabs = _controller(canShare ? 5 : 4);
 
     return ColoredBox(
       color: AppColors.background,
@@ -42,7 +64,7 @@ class _GpsTrackingScreenState extends ConsumerState<GpsTrackingScreen>
               border: Border(bottom: BorderSide(color: AppColors.surfaceBorder)),
             ),
             child: TabBar(
-              controller: _tabs,
+              controller: tabs,
               isScrollable: true,
               tabAlignment: TabAlignment.start,
               indicatorColor: AppColors.primary,
@@ -97,15 +119,44 @@ class _GpsTrackingScreenState extends ConsumerState<GpsTrackingScreen>
                     ],
                   ),
                 ),
+                Tab(
+                  height: 52,
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Icon(Iconsax.document_text, size: 18),
+                      const SizedBox(width: 6),
+                      Text(l10n.translate('gps.tabs.stats')),
+                    ],
+                  ),
+                ),
+                if (canShare)
+                  Tab(
+                    height: 52,
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Icon(Iconsax.share, size: 18),
+                        const SizedBox(width: 6),
+                        Text(l10n.translate('gps.tabs.shares')),
+                      ],
+                    ),
+                  ),
               ],
             ),
           ),
           Expanded(
             child: TabBarView(
-              controller: _tabs,
+              controller: tabs,
               // La carte gère ses propres gestes : pas de balayage entre onglets.
               physics: const NeverScrollableScrollPhysics(),
-              children: const [GpsLiveView(), GpsAlertsView(), GpsZonesView()],
+              children: [
+                const GpsLiveView(),
+                const GpsAlertsView(),
+                const GpsZonesView(),
+                const GpsStatsView(),
+                if (canShare) const GpsSharesView(),
+              ],
             ),
           ),
         ],

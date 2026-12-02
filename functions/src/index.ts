@@ -6,6 +6,8 @@
  *   firebase functions:secrets:set WHATSGPS_PASSWORD
  *   firebase functions:secrets:set WHATSGPS_OPENAPI_KEY
  *   firebase functions:secrets:set WHATSGPS_OPENAPI_SECRET
+ *   firebase functions:secrets:set BREVO_API_KEY   (partage du suivi, e-mails)
+ * Paramètres demandés au premier déploiement : BREVO_SENDER_EMAIL, BREVO_SENDER_NAME, APP_URL
  *
  * Budget OpenAPI (5 000 appels/jour, 1/s) : positions 1 440 +
  * inventaire 48 + alarmes 288 + kilométrage nocturne ≈ 110 + zones 4 → ≈ 1 890/jour, le reste pour l'historique.
@@ -23,6 +25,8 @@ import { syncMileageOnce } from "./gps/sync_mileage";
 import { syncPositionsOnce } from "./gps/sync_positions";
 import { refreshGpsZones as refreshGpsZonesHandler } from "./gps/refresh_zones";
 import { syncZonesOnce } from "./gps/sync_zones";
+import { gpsShareLogin as gpsShareLoginHandler, gpsSharePositions as gpsSharePositionsHandler, manageGpsShare as manageGpsShareHandler } from "./gps/share";
+import { BREVO_API_KEY } from "./email/brevo";
 
 initializeApp();
 setGlobalOptions({ region: REGION });
@@ -58,3 +62,10 @@ export const syncGpsZones = onSchedule(
 
 /** Import immédiat des zones WhatsGPS (bouton « Actualiser » de l'écran Zones). */
 export const refreshGpsZones = onCall({ maxInstances: 1, secrets: WHATSGPS_SECRETS, timeoutSeconds: 60 }, refreshGpsZonesHandler);
+
+// Partage du suivi en direct avec une équipe externe (G.9). Les deux callables
+// publics (connexion par mot de passe, positions) n'exigent pas de compte : ils
+// vérifient eux-mêmes le mot de passe puis le jeton de session signé.
+export const manageGpsShare = onCall({ maxInstances: 2, secrets: [BREVO_API_KEY], timeoutSeconds: 120 }, manageGpsShareHandler);
+export const gpsShareLogin = onCall({ maxInstances: 3, memory: "512MiB" }, gpsShareLoginHandler);
+export const gpsSharePositions = onCall({ maxInstances: 5 }, gpsSharePositionsHandler);

@@ -241,7 +241,7 @@ class _GpsAlertsViewState extends ConsumerState<GpsAlertsView> {
               ListTile(
                 leading: Icon(a.category.icon, color: a.category.color),
                 title: Text(a.vehicleLabel),
-                subtitle: Text('${_title(l10n, a)} · ${GpsFormat.dateTime(a.time)}'),
+                subtitle: Text('${gpsAlertTitle(l10n, a)} · ${GpsFormat.dateTime(a.time)}'),
                 trailing: IconButton(icon: const Icon(Icons.close), onPressed: () => Navigator.of(ctx).pop()),
               ),
               Expanded(
@@ -277,7 +277,8 @@ class _GpsAlertsViewState extends ConsumerState<GpsAlertsView> {
   }
 }
 
-String _title(AppLocalizations l10n, GpsAlertModel a) {
+/// Titre d'une alerte : type traduit, ou libellé WhatsGPS.
+String gpsAlertTitle(AppLocalizations l10n, GpsAlertModel a) {
   if (a.category == GpsAlertCategory.other) return a.label;
   final t = l10n.translate(a.category.l10nKey);
   return t == a.category.l10nKey ? a.label : t;
@@ -339,7 +340,7 @@ class _AlertTile extends StatelessWidget {
                         children: [
                           Flexible(
                             child: Text(
-                              _title(l10n, a),
+                              gpsAlertTitle(l10n, a),
                               overflow: TextOverflow.ellipsis,
                               style: TextStyle(
                                 color: AppColors.textPrimary,
@@ -348,7 +349,7 @@ class _AlertTile extends StatelessWidget {
                               ),
                             ),
                           ),
-                          if (showLabel && _title(l10n, a) != a.label) ...[
+                          if (showLabel && gpsAlertTitle(l10n, a) != a.label) ...[
                             const SizedBox(width: 6),
                             Flexible(
                               child: Text(

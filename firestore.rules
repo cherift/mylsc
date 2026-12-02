@@ -658,6 +658,24 @@ service cloud.firestore {
       allow write: if false;
     }
 
+    // Statistiques journalières (km, excès de vitesse, arrêts) : import nocturne WhatsGPS
+    match /gps_daily/{statId} {
+      allow read: if canReadGps(resource.data.fleetId);
+      allow write: if false;
+    }
+
+    // Partages du suivi en direct avec une équipe externe (G.9) : gérés par le
+    // callable manageGpsShare (direction). Le mot de passe (empreinte) et la clé
+    // de session restent dans private/, jamais lisibles depuis l'app.
+    match /gps_shares/{shareId} {
+      allow read: if isDirection();
+      allow write: if false;
+
+      match /private/{docId} {
+        allow read, write: if false;
+      }
+    }
+
     // État des synchronisations : réservé aux Cloud Functions
     match /gps_config/{docId} {
       allow read: if isDirection();

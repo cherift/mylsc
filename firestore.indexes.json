@@ -528,6 +528,20 @@
           "order": "DESCENDING"
         }
       ]
+    },
+    {
+      "collectionGroup": "gps_daily",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {
+          "fieldPath": "fleetId",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "day",
+          "order": "ASCENDING"
+        }
+      ]
     }
   ],
   "fieldOverrides": []

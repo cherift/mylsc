@@ -12,7 +12,7 @@
     "deploy": "firebase deploy --only functions",
     "logs": "firebase functions:log",
     "probe": "tsc && node lib/scripts/probe.js",
-    "test": "tsc && node lib/scripts/test_zones.js"
+    "test": "tsc && node lib/scripts/test_zones.js && node lib/scripts/test_status.js && node lib/scripts/test_share.js"
   },
   "dependencies": {
     "firebase-admin": "^12.7.0",

@@ -7,6 +7,7 @@ import 'package:flutter/foundation.dart';
 import '../../../fuel/domain/models/fuel_request_model.dart';
 import '../../../weighing/domain/models/weighing_record_model.dart';
 import '../../domain/models/gps_alert_model.dart';
+import '../../domain/models/gps_daily_stat_model.dart';
 import '../../domain/models/gps_device_model.dart';
 import '../../domain/models/gps_track_model.dart';
 import '../../domain/models/gps_zone_model.dart';
@@ -29,6 +30,7 @@ class GpsRepository {
   static const alertsCollection = 'gps_alerts';
   static const zonesCollection = 'gps_zones';
   static const zoneVisitsCollection = 'gps_zone_visits';
+  static const dailyCollection = 'gps_daily';
 
   /// Dernier état des balises (≈ 70 documents, mis à jour chaque minute).
   ///
@@ -164,6 +166,46 @@ class GpsRepository {
       }
     }
     return GpsTrack(points);
+  }
+
+  /// Statistiques journalières importées de WhatsGPS (`gps_daily`) entre deux
+  /// jours UTC inclus. Superviseur flotte : une requête par flotte (index
+  /// `gps_daily` fleetId ↑ day ↑), comme pour les balises.
+  Future<List<GpsDailyStatModel>> getDailyStats(DateTime fromDay, DateTime toDay, {Set<String>? fleetIds}) async {
+    final from = GpsDailyStatModel.dayKey(fromDay);
+    final to = GpsDailyStatModel.dayKey(toDay);
+    Query<Map<String, dynamic>> range(Query<Map<String, dynamic>> q) =>
+        q.where('day', isGreaterThanOrEqualTo: from).where('day', isLessThanOrEqualTo: to);
+
+    final col = _db.collection(dailyCollection);
+    final queries = fleetIds == null
+        ? [range(col)]
+        : [for (final id in fleetIds) range(col.where('fleetId', isEqualTo: id))];
+    final snaps = await Future.wait(queries.map((q) => q.get()));
+    return [
+      for (final snap in snaps)
+        for (final doc in snap.docs) GpsDailyStatModel.fromJson(doc.data()),
+    ];
+  }
+
+  /// Alertes d'une période, les plus récentes d'abord, au plus [limit] par requête.
+  /// Superviseur flotte : une requête par flotte (index `gps_alerts` fleetId ↑ time ↓).
+  Future<List<GpsAlertModel>> getAlerts(DateTime from, DateTime to, {Set<String>? fleetIds, int limit = 3000}) async {
+    Query<Map<String, dynamic>> range(Query<Map<String, dynamic>> q) => q
+        .where('time', isGreaterThanOrEqualTo: Timestamp.fromDate(from))
+        .where('time', isLessThan: Timestamp.fromDate(to))
+        .orderBy('time', descending: true)
+        .limit(limit);
+
+    final col = _db.collection(alertsCollection);
+    final queries = fleetIds == null
+        ? [range(col)]
+        : [for (final id in fleetIds) range(col.where('fleetId', isEqualTo: id))];
+    final snaps = await Future.wait(queries.map((q) => q.get()));
+    return [
+      for (final snap in snaps)
+        for (final doc in snap.docs) GpsAlertModel.fromJson(doc.data(), id: doc.id),
+    ];
   }
 
   /// Pesées et pleins carburant d'un camion sur la période (requêtes sur `truckId`,

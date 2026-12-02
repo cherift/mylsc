@@ -3,7 +3,7 @@ import { logger } from "firebase-functions";
 import { COL, whatsGps } from "../config";
 import { MonitorCar } from "../whatsgps/types";
 import { TruckMatcher, TruckRef } from "./matching";
-import { computeStatus, dayKey, haversineKm, isValidPosition, parseExData, toNumber, voltageFromExData } from "./status";
+import { computeStatus, computeStatusSince, computeStoppedSince, dayKey, haversineKm, isValidPosition, parseExData, toNumber, voltageFromExData } from "./status";
 import { ZoneEvent, ZoneVisitRef, diffZones, isCriticalZoneEvent } from "./zone_tracking";
 import { Zone, zoneFromDoc } from "./zones";
 
@@ -95,7 +95,16 @@ export async function syncPositionsOnce(): Promise<Record<string, number>> {
     const carId = String(car.carId);
     const prev = previous.get(carId);
     const s = car.carStatus ?? {};
-    const status = computeStatus(car, now);
+    const prevStopped = (prev?.stoppedSince as Timestamp | null | undefined)?.toMillis();
+    const stoppedSince = computeStoppedSince(car, prevStopped, now);
+    const status = computeStatus(car, now, stoppedSince);
+    const statusSince = computeStatusSince(
+      status,
+      prev?.status as string | undefined,
+      (prev?.statusSince as Timestamp | undefined)?.toMillis(),
+      stoppedSince,
+      now,
+    );
     const ex = parseExData(s.exData);
 
     // Km du jour, calculés à partir de nos points (économise le quota OpenAPI).
@@ -158,7 +167,8 @@ export async function syncPositionsOnce(): Promise<Record<string, number>> {
         immatriculation: truck?.immatriculation ?? null,
         numeroInterneFlotte: truck?.numeroInterneFlotte ?? null,
         status,
-        statusSince: prev?.status === status && prev?.statusSince ? prev.statusSince : Timestamp.fromMillis(now),
+        statusSince: Timestamp.fromMillis(statusSince),
+        stoppedSince: stoppedSince === null ? null : Timestamp.fromMillis(stoppedSince),
         lat: isValidPosition(s.lat, s.lon) ? s.lat : null,
         lon: isValidPosition(s.lat, s.lon) ? s.lon : null,
         speed: s.speed ?? 0,

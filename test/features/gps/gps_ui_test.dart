@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:intl/date_symbol_data_local.dart';
 
 import 'package:fleet_manager/core/i18n/app_localizations.dart';
@@ -10,7 +11,10 @@ import 'package:fleet_manager/core/theme/app_theme.dart';
 import 'package:fleet_manager/features/fuel/domain/models/fuel_request_model.dart';
 import 'package:fleet_manager/features/weighing/domain/models/weighing_record_model.dart';
 import 'package:fleet_manager/features/gps/domain/models/gps_alert_model.dart';
+import 'package:fleet_manager/features/gps/domain/models/gps_daily_stat_model.dart';
+import 'package:fleet_manager/features/gps/data/repositories/gps_share_repository.dart';
 import 'package:fleet_manager/features/gps/domain/models/gps_device_model.dart';
+import 'package:fleet_manager/features/gps/domain/models/gps_share_model.dart';
 import 'package:fleet_manager/features/gps/domain/models/gps_track_model.dart';
 import 'package:fleet_manager/features/gps/domain/models/gps_vehicle_status.dart';
 import 'package:fleet_manager/features/gps/domain/models/gps_zone_model.dart';
@@ -18,8 +22,12 @@ import 'package:fleet_manager/features/fleet/presentation/providers/fleet_provid
 import 'package:latlong2/latlong.dart';
 import 'package:fleet_manager/features/gps/presentation/providers/gps_providers.dart';
 import 'package:fleet_manager/features/gps/presentation/screens/gps_playback_screen.dart';
+import 'package:fleet_manager/features/gps/presentation/screens/gps_share_editor_screen.dart';
+import 'package:fleet_manager/features/gps/presentation/screens/gps_shared_tracking_screen.dart';
 import 'package:fleet_manager/features/gps/presentation/screens/gps_tracking_screen.dart';
 import 'package:fleet_manager/features/gps/presentation/widgets/gps_alerts_view.dart';
+import 'package:fleet_manager/features/gps/presentation/widgets/gps_shares_view.dart';
+import 'package:fleet_manager/features/gps/presentation/widgets/gps_stats_view.dart';
 import 'package:fleet_manager/features/gps/presentation/widgets/gps_vehicle_list.dart';
 import 'package:fleet_manager/features/gps/presentation/widgets/gps_vehicle_panel.dart';
 import 'package:fleet_manager/features/gps/presentation/screens/gps_zone_editor_screen.dart';
@@ -161,6 +169,106 @@ GpsTrack _track() {
   ]);
 }
 
+/// Rapport fictif : 3 jours importés pour les 6 premières balises + aujourd'hui provisoire pour la 1re.
+GpsStatsReport _report(GpsStatsQuery query) {
+  final devices = _devices();
+  final today = DateTime.utc(_now.year, _now.month, _now.day);
+  return GpsStatsReport(
+    from: query.fromDay,
+    to: query.toDay,
+    devices: devices,
+    daily: [
+      for (var d = 1; d <= 3; d++)
+        for (var i = 0; i < 6; i++)
+          GpsDailyStatModel(
+            carId: devices[i].carId,
+            day: today.subtract(Duration(days: d)),
+            km: 10.0 * (i + 1),
+            overSpeedCount: i == 2 ? 1 : 0,
+            stopCount: 2,
+          ),
+      GpsDailyStatModel(
+        carId: devices[0].carId,
+        day: today,
+        km: 5,
+        overSpeedCount: 0,
+        stopCount: 1,
+        source: GpsStatSource.tracks,
+      ),
+    ],
+    alerts: [
+      for (var k = 0; k < 3; k++)
+        GpsAlertModel(
+          id: 'r_os_$k',
+          category: GpsAlertCategory.overspeed,
+          label: 'Excès de vitesse',
+          critical: k == 0,
+          isRead: k > 0,
+          time: _now.subtract(Duration(hours: 5 + k)),
+          carId: devices[5].carId,
+          speed: 72,
+          remark: '60',
+        ),
+      GpsAlertModel(
+        id: 'r_zn_1',
+        category: GpsAlertCategory.geofenceIn,
+        label: 'Entrée dans la zone Mine de Sangarédi',
+        time: _now.subtract(const Duration(hours: 8)),
+        carId: devices[2].carId,
+        isRead: true,
+      ),
+    ],
+  );
+}
+
+List<GpsShareModel> _shares() => [
+      GpsShareModel(
+        id: 'AbCdEfGhIj0123456789',
+        name: 'Équipe sécurité CBG',
+        carIds: [_devices()[1].carId, _devices()[2].carId],
+        vehicles: [
+          GpsShareVehicle(carId: _devices()[1].carId, label: '101 · BL-3101-02'),
+          GpsShareVehicle(carId: _devices()[2].carId, label: '102 · BL-3102-02'),
+        ],
+        recipients: const ['securite@cbg.example'],
+        expiresAt: _now.add(const Duration(days: 6)),
+        lastAccessAt: _now.subtract(const Duration(minutes: 20)),
+        accessCount: 4,
+      ),
+      GpsShareModel(
+        id: 'ZzYyXxWwVv9876543210',
+        name: 'Auditeur port',
+        carIds: [_devices()[3].carId],
+        expiresAt: _now.subtract(const Duration(days: 2)),
+      ),
+    ];
+
+/// Dépôt factice de l'accès externe : mot de passe « Kx7m-Qp4r-Zt9w ».
+class _FakeShareRepository implements GpsShareRepository {
+  @override
+  Future<GpsSharedSession> login(String shareId, String password) async {
+    if (password != 'Kx7m-Qp4r-Zt9w') throw const GpsShareAccessException(GpsShareAccessError.invalid);
+    return GpsSharedSession(
+      shareId: shareId,
+      token: 'token',
+      sessionExpiresAt: DateTime.now().add(const Duration(hours: 12)),
+      name: 'Équipe sécurité CBG',
+      expiresAt: DateTime.now().add(const Duration(days: 6)),
+    );
+  }
+
+  @override
+  Future<GpsSharedSnapshot> positions(GpsSharedSession session) async => GpsSharedSnapshot(
+        name: session.name,
+        expiresAt: session.expiresAt,
+        serverTime: DateTime.now(),
+        vehicles: _devices().sublist(1, 3),
+      );
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
 Widget _app(Widget child) {
   return ProviderScope(
     overrides: [
@@ -173,6 +281,11 @@ Widget _app(Widget child) {
       gpsCanManageZonesProvider.overrideWithValue(true),
       gpsZoneVisitsProvider.overrideWith((ref, zoneId) => Stream.value(_visits())),
       allFleetsProvider.overrideWith((ref) => Stream.value(const [])),
+      gpsFleetScopeProvider.overrideWithValue(const AsyncValue.data(null)),
+      gpsCanShareProvider.overrideWithValue(true),
+      gpsSharesProvider.overrideWith((ref) => Stream.value(_shares())),
+      gpsShareRepositoryProvider.overrideWithValue(_FakeShareRepository()),
+      gpsStatsProvider.overrideWith((ref, query) async => _report(query)),
       gpsTrackProvider.overrideWith((ref, query) async => _track()),
       gpsTruckEventsProvider.overrideWith(
         (ref, query) async => (weighings: <WeighingRecordModel>[], fuel: <FuelRequestModel>[]),
@@ -335,6 +448,249 @@ void main() {
         expect(tester.takeException(), isNull);
       });
     }
+  });
+
+  group('Rapports', () {
+    for (final (name, size) in [
+      ('mobile', const Size(360, 740)),
+      ('tablette', const Size(900, 1100)),
+      ('desktop', const Size(1440, 900)),
+    ]) {
+      testWidgets('vue d\'ensemble et par jour — $name', (tester) async {
+        await _setSize(tester, size);
+        await _pumpApp(tester, const GpsTrackingScreen());
+        await tester.ensureVisible(find.text('Rapports'));
+        await tester.pump();
+        await tester.tap(find.text('Rapports'));
+        for (var i = 0; i < 6; i++) {
+          await tester.pump(const Duration(milliseconds: 100));
+        }
+        expect(find.byType(GpsStatsView), findsOneWidget);
+        expect(find.text('Nombre de balises'), findsOneWidget);
+        expect(find.text('18'), findsWidgets);
+        // 3 jours × (10+20+…+60) + 5 km provisoires
+        expect(find.text('635,0'), findsOneWidget);
+        expect(find.textContaining('sont provisoires'), findsOneWidget);
+        // Tri par distance décroissante : la balise à 180 km en tête
+        final statsList = find.descendant(of: find.byType(GpsStatsView), matching: find.byType(Scrollable)).first;
+        await tester.scrollUntilVisible(find.text('105 BL-3105-02'), 200, scrollable: statsList);
+        expect(find.text('105 BL-3105-02'), findsOneWidget);
+        expect(find.text('Vitesse max (km/h)'), findsWidgets);
+        expect(find.text('72 km/h'), findsWidgets); // vitesse max des excès de la balise 105
+
+        await tester.ensureVisible(find.text('Kilométrage par jour'));
+        await tester.pump();
+        await tester.tap(find.text('Kilométrage par jour'));
+        for (var i = 0; i < 4; i++) {
+          await tester.pump(const Duration(milliseconds: 100));
+        }
+        expect(find.text('Date'), size.width >= 600 ? findsOneWidget : findsNothing);
+
+        // Ligne → Lecture du trajet sur ce jour
+        await tester.scrollUntilVisible(find.text('105 BL-3105-02').first, 200, scrollable: statsList);
+        final y = _now.toUtc().subtract(const Duration(days: 1));
+        String two(int v) => v.toString().padLeft(2, '0');
+        expect(find.textContaining('${two(y.day)}/${two(y.month)}/${y.year}'), findsWidgets);
+        await tester.tap(find.text('105 BL-3105-02').first);
+        for (var i = 0; i < 6; i++) {
+          await tester.pump(const Duration(milliseconds: 100));
+        }
+        expect(find.byType(GpsPlaybackScreen), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      });
+
+      testWidgets('alertes — $name', (tester) async {
+        await _setSize(tester, size);
+        await _pumpApp(tester, const GpsTrackingScreen());
+        await tester.ensureVisible(find.text('Rapports'));
+        await tester.pump();
+        await tester.tap(find.text('Rapports'));
+        for (var i = 0; i < 6; i++) {
+          await tester.pump(const Duration(milliseconds: 100));
+        }
+        // « Alertes » est aussi le nom d'un onglet : on vise le bouton de la vue.
+        final alertsSegment =
+            find.descendant(of: find.byWidgetPredicate((w) => w is SegmentedButton), matching: find.text('Alertes'));
+        await tester.ensureVisible(alertsSegment);
+        await tester.pump();
+        await tester.tap(alertsSegment);
+        for (var i = 0; i < 4; i++) {
+          await tester.pump(const Duration(milliseconds: 100));
+        }
+        expect(find.text('Alertes critiques'), findsOneWidget);
+        expect(find.text('Camions concernés'), findsOneWidget);
+        expect(find.text('Excès de vitesse (3)'), findsOneWidget);
+
+        final statsList = find.descendant(of: find.byType(GpsStatsView), matching: find.byType(Scrollable)).first;
+        await tester.scrollUntilVisible(find.text('105 BL-3105-02'), 200, scrollable: statsList);
+        // Filtre par type : seul le camion aux excès de vitesse reste
+        expect(find.text('102 · BL-3102-02'), findsOneWidget);
+        await tester.ensureVisible(find.text('Excès de vitesse (3)'));
+        await tester.pump();
+        await tester.tap(find.text('Excès de vitesse (3)'));
+        await tester.pump(const Duration(milliseconds: 200));
+        expect(find.text('102 · BL-3102-02'), findsNothing);
+
+        // Détail des alertes du camion
+        await tester.ensureVisible(find.text('105 BL-3105-02'));
+        await tester.pump();
+        await tester.tap(find.text('105 BL-3105-02'));
+        for (var i = 0; i < 6; i++) {
+          await tester.pump(const Duration(milliseconds: 100));
+        }
+        expect(find.text('Voir le trajet'), findsOneWidget);
+        expect(find.textContaining('limite 60 km/h'), findsWidgets);
+        expect(tester.takeException(), isNull);
+      });
+    }
+
+    test('totaux du rapport et clés de jour', () {
+      final report = _report((fromDay: DateTime.utc(2026, 12), toDay: DateTime.utc(2026, 12, 2), fleetId: null));
+      expect(report.rows.length, 18);
+      expect(report.totalKm, 635);
+      expect(report.totalOverSpeed, 3);
+      expect(report.totalStops, 37);
+      expect(report.rows.where((r) => r.hasData).length, 6);
+      expect(report.hasProvisional, isTrue);
+      final alertRows = report.alertRows();
+      expect(alertRows.length, 2);
+      final top = alertRows.firstWhere((r) => r.total == 3);
+      expect(top.critical, 1);
+      expect(top.unread, 1);
+      expect(top.byCategory[GpsAlertCategory.overspeed], 3);
+      expect(report.alertRows(category: GpsAlertCategory.geofenceIn).single.total, 1);
+      expect(report.alertCategories.first, (GpsAlertCategory.overspeed, 3));
+      expect(report.rows.firstWhere((r) => r.device.carId == report.devices[5].carId).maxOverSpeed, 72);
+      expect(report.rows.first.maxOverSpeed, isNull);
+      expect(report.maxOverSpeed, 72);
+      expect(GpsDailyStatModel.dayKey(DateTime.utc(2026, 3, 7)), '20260307');
+      expect(GpsDailyStatModel.parseDayKey('20260307'), DateTime.utc(2026, 3, 7));
+      expect(GpsDailyStatModel.parseDayKey('2026'), isNull);
+    });
+  });
+
+  group('Partages', () {
+    for (final (name, size) in [
+      ('mobile', const Size(360, 740)),
+      ('desktop', const Size(1440, 900)),
+    ]) {
+      testWidgets('liste — $name', (tester) async {
+        await _setSize(tester, size);
+        await _pumpApp(tester, const GpsTrackingScreen());
+        await tester.ensureVisible(find.text('Partages'));
+        await tester.pump();
+        await tester.tap(find.text('Partages'));
+        for (var i = 0; i < 6; i++) {
+          await tester.pump(const Duration(milliseconds: 100));
+        }
+        expect(find.byType(GpsSharesView), findsOneWidget);
+        expect(find.text('Équipe sécurité CBG'), findsOneWidget);
+        expect(find.text('Actif'), findsOneWidget);
+        expect(find.text('Expirés ou désactivés'), findsOneWidget);
+        expect(find.textContaining('securite@cbg.example'), findsOneWidget);
+        expect(find.textContaining('4 consultation(s)'), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      });
+
+      testWidgets('éditeur — $name', (tester) async {
+        await _setSize(tester, size);
+        await _pumpApp(tester, const GpsShareEditorScreen());
+        expect(find.text('Nouveau partage'), findsOneWidget);
+
+        // Sans nom : refusé
+        await tester.tap(find.text('Créer le partage'));
+        await tester.pump(const Duration(milliseconds: 300));
+        expect(find.text('Donnez un nom au partage'), findsOneWidget);
+
+        // Adresse invalide refusée, adresse valide ajoutée
+        final email = find.widgetWithText(TextField, 'nom@entreprise.com');
+        await tester.enterText(email, 'pas-une-adresse');
+        await tester.tap(find.text('Ajouter'));
+        await tester.pump();
+        expect(find.textContaining('Adresse invalide'), findsOneWidget);
+        await tester.enterText(email, 'Chef@Transport.example, autre@transport.example');
+        await tester.tap(find.text('Ajouter'));
+        await tester.pump();
+        expect(find.text('chef@transport.example'), findsOneWidget);
+        expect(find.text('autre@transport.example'), findsOneWidget);
+
+        // Sélection de véhicules
+        await tester.enterText(find.widgetWithText(TextField, 'Ex. : Équipe sécurité CBG'), 'Transporteur');
+        // Sur mobile, la liste des véhicules est sous le formulaire (construite au défilement).
+        if (size.width < 900) {
+          await tester.drag(find.byType(ListView).last, const Offset(0, -1500));
+          await tester.pump();
+        }
+        final firstVehicle = find.byType(CheckboxListTile).first;
+        await tester.ensureVisible(firstVehicle);
+        await tester.pump();
+        await tester.tap(firstVehicle);
+        await tester.pump();
+        expect(find.text('Véhicules partagés (1)'), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      });
+
+      testWidgets('lien partagé — $name', (tester) async {
+        SharedPreferences.setMockInitialValues({});
+        await _setSize(tester, size);
+        await _pumpApp(tester, const GpsSharedTrackingScreen(shareId: 'AbCdEfGhIj0123456789'));
+        expect(find.text('Suivi GPS en direct'), findsOneWidget);
+
+        await tester.enterText(find.byType(TextField), 'mauvais');
+        await tester.tap(find.text('Ouvrir le suivi'));
+        for (var i = 0; i < 4; i++) {
+          await tester.pump(const Duration(milliseconds: 100));
+        }
+        expect(find.text('Lien ou mot de passe incorrect.'), findsOneWidget);
+
+        await tester.enterText(find.byType(TextField), 'Kx7m-Qp4r-Zt9w');
+        await tester.tap(find.text('Ouvrir le suivi'));
+        for (var i = 0; i < 6; i++) {
+          await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
+          await tester.pump(const Duration(milliseconds: 100));
+        }
+        expect(find.text('Équipe sécurité CBG'), findsOneWidget);
+        expect(find.textContaining('2 véhicule(s)'), findsWidgets);
+        if (size.width >= 900) {
+          expect(find.text('101 · BL-3101-02'), findsWidgets);
+        } else {
+          await tester.tap(find.textContaining('2 véhicule(s)').last);
+          for (var i = 0; i < 4; i++) {
+            await tester.pump(const Duration(milliseconds: 100));
+          }
+          expect(find.text('101 · BL-3101-02'), findsWidgets);
+        }
+        // Déconnexion → retour au mot de passe
+        await tester.tapAt(const Offset(5, 5)); // ferme une éventuelle feuille
+        await tester.pump(const Duration(milliseconds: 300));
+        await tester.tap(find.byTooltip('Se déconnecter'));
+        await tester.pump(const Duration(milliseconds: 300));
+        expect(find.text('Ouvrir le suivi'), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      });
+    }
+
+    test('modèle : état et positions partagées', () {
+      final shares = _shares();
+      expect(shares[0].state(), GpsShareState.active);
+      expect(shares[1].state(), GpsShareState.expired);
+      expect(shares[0].copyWith(isActive: false).state(), GpsShareState.revoked);
+      final snap = GpsSharedSnapshot.fromJson({
+        'name': 'Équipe',
+        'expiresAt': 1800000000000,
+        'serverTime': 1790000000000,
+        'vehicles': [
+          {'carId': '42', 'label': 'AT068 · AV-2505', 'status': 'arrete', 'lat': 10.8, 'lon': -14.2, 'speed': 0, 'pointTime': 1790000000000},
+          {'carId': '43', 'label': 'AT069', 'status': 'inconnu'},
+        ],
+      });
+      expect(snap.vehicles.length, 2);
+      expect(snap.vehicles[0].displayName, 'AT068 · AV-2505');
+      expect(snap.vehicles[0].status, GpsVehicleStatus.arrete);
+      expect(snap.vehicles[0].position, isNotNull);
+      expect(snap.vehicles[1].position, isNull);
+      expect(gpsShareLink('abc').endsWith('/?suivi=abc'), isTrue);
+    });
   });
 
   group('GpsZoneModel', () {

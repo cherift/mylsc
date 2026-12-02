@@ -13,6 +13,7 @@ import 'core/i18n/locale_provider.dart';
 import 'core/widgets/update_gate.dart';
 import 'features/auth/presentation/screens/login_screen.dart';
 import 'features/dashboard/presentation/screens/dashboard_screen.dart';
+import 'features/gps/presentation/screens/gps_shared_tracking_screen.dart';
 
 Future<void> main() async {
   // S'assurer que Flutter est initialisé
@@ -53,6 +54,13 @@ Future<void> main() async {
   );
 }
 
+/// Lien de suivi partagé (`/?suivi={id}`, G.9) : page publique, sans connexion.
+String? _sharedTrackingId() {
+  if (!kIsWeb) return null;
+  final id = Uri.base.queryParameters['suivi'];
+  return id != null && RegExp(r'^[A-Za-z0-9]{10,40}$').hasMatch(id) ? id : null;
+}
+
 /// Application principale LSC
 class SGLineApp extends ConsumerWidget {
   const SGLineApp({super.key});
@@ -77,7 +85,10 @@ class SGLineApp extends ConsumerWidget {
         GlobalCupertinoLocalizations.delegate,
       ],
 
-      home: const UpdateGate(child: LoginScreen()),
+      home: switch (_sharedTrackingId()) {
+        final String shareId => GpsSharedTrackingScreen(shareId: shareId),
+        null => const UpdateGate(child: LoginScreen()),
+      },
       routes: {
         '/dashboard': (context) => const DashboardScreen(),
         '/login': (context) => const LoginScreen(),

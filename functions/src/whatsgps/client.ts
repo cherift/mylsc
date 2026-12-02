@@ -435,7 +435,7 @@ function rootCars(raw: unknown): CarAllMessage[] {
 /**
  * `run` de l'OpenAPI : 1 = en mouvement, 0 = à l'arrêt (vérifié au probe : run=1 à
  * 22 km/h, run=0 à 0 km/h). Converti vers les codes `runStatus` du portail utilisés
- * par `computeStatus` : 2 mouvement, 4 ralenti (contact mis, à l'arrêt), 1 arrêt.
+ * par `computeStatus` : 2 mouvement, 4 contact mis à l'arrêt (ralenti ≤ 10 min), 1 arrêt.
  */
 export function runToRunStatus(s: CarStatusDto): number | undefined {
   if (s.runStatus !== undefined) return s.runStatus;
