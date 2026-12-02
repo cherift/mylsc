@@ -523,13 +523,10 @@ class _FleetStatisticsScreenState
     return all.intersection(_filter.selectedTruckIds!);
   }
 
-  String _fmtDate(DateTime d) =>
-      '${d.day.toString().padLeft(2, '0')}/${d.month.toString().padLeft(2, '0')}/${d.year}';
-
   String _periodSummary(AppLocalizations l10n) {
     final dr = _filter.dateRange;
     if (dr == null) return l10n.translate('common.exportAllPeriods');
-    return '${_fmtDate(dr.start)} → ${_fmtDate(dr.end)}';
+    return DashboardFilter.formatRange(dr);
   }
 
   String _fleetsSummaryStats(AppLocalizations l10n, List<FleetModel> selected) {

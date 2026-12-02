@@ -85,7 +85,10 @@
     "filterReset": "Réinitialiser",
     "filterApply": "Appliquer",
     "filterNoDate": "Toutes les dates",
-    "filterClients": "Clients"
+    "filterClients": "Clients",
+    "filterTime": "Modifier l'heure",
+    "filterFromTime": "Heure de début",
+    "filterToTime": "Heure de fin"
   },
   "users": {
     "management": "Gestion des utilisateurs",
@@ -1684,6 +1687,24 @@
         "month": "30 jours",
         "quarter": "90 jours",
         "custom": "Choisir une date…"
+      },
+      "nameSub": "Visible par les destinataires dans l'e-mail et sur la page de suivi.",
+      "validitySub": "Le lien cessera de fonctionner après cette date et cette heure.",
+      "accessSub": "Mot de passe demandé à l'ouverture du lien.",
+      "recipientsCount": "{n} destinataire(s)",
+      "remainingDays": "Encore {n} jour(s)",
+      "remainingHours": "Encore {n} h",
+      "changeExpiry": "Choisir la date et l'heure de fin",
+      "passwordGenerate": "Générer",
+      "passwordChoose": "Choisir",
+      "showPassword": "Afficher le mot de passe",
+      "hidePassword": "Masquer le mot de passe",
+      "selectedCount": "{n} sélectionné(s)",
+      "noVehicleFound": "Aucun véhicule ne correspond à la recherche",
+      "strength": {
+        "weak": "Faible",
+        "medium": "Moyen",
+        "strong": "Fort"
       }
     },
     "shared": {

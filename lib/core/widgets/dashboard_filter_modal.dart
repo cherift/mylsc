@@ -3,6 +3,7 @@ import 'package:iconsax/iconsax.dart';
 import 'package:intl/intl.dart';
 import '../theme/app_theme.dart';
 import '../i18n/app_localizations.dart';
+import '../utils/date_time_picker.dart';
 import '../../features/trucks/domain/models/truck_model.dart';
 import '../../features/dashboard/domain/models/dashboard_filter.dart';
 import '../../features/clients/domain/models/client_model.dart';
@@ -85,8 +86,10 @@ class _DashboardFilterModalState extends State<DashboardFilterModal> {
     _selectedClientIds = widget.currentFilter.selectedClientIds != null
         ? Set.from(widget.currentFilter.selectedClientIds!)
         : _allClientIds;
-    _startDate = widget.currentFilter.dateRange?.start;
-    _endDate = widget.currentFilter.dateRange?.end;
+    final range = widget.currentFilter.dateRange;
+    final normalized = range == null ? null : DashboardFilter.normalizeRange(range);
+    _startDate = normalized?.start;
+    _endDate = normalized?.end;
 
     if (widget.currentFilter.selectedTruckIds == null) {
       _selectedIds = widget.availableTrucks.map((t) => t.id).toSet();
@@ -112,39 +115,50 @@ class _DashboardFilterModalState extends State<DashboardFilterModal> {
     }).toList();
   }
 
-  Future<void> _pickDate(BuildContext context, bool isStart) async {
-    final initial = isStart
-        ? (_startDate ?? DateTime.now())
-        : (_endDate ?? _startDate ?? DateTime.now());
-    final first = isStart ? DateTime(2020) : (_startDate ?? DateTime(2020));
-    final last = isStart
-        ? (_endDate ?? DateTime.now().add(const Duration(days: 365)))
-        : DateTime.now().add(const Duration(days: 365));
+  /// Jour sans heure : début à 00:00, fin à 23:59.
+  static DateTime _withDefaultTime(DateTime day, {required bool isStart}) =>
+      isStart ? DateTime(day.year, day.month, day.day) : DateTime(day.year, day.month, day.day, 23, 59);
 
-    final picked = await showDatePicker(
-      context: context,
-      initialDate: initial,
-      firstDate: first,
-      lastDate: last,
-      builder: (ctx, child) => Theme(
-        data: Theme.of(ctx).copyWith(
-          colorScheme: const ColorScheme.dark(
-            primary: AppColors.primary,
-            surface: AppColors.backgroundSecondary,
-          ),
-        ),
-        child: child!,
-      ),
+  Future<void> _pickDate(BuildContext context, bool isStart) async {
+    final now = DateTime.now();
+    final current = isStart ? _startDate : _endDate;
+    final initial = current ??
+        _withDefaultTime(isStart ? now : (_startDate ?? now), isStart: isStart);
+    final picked = await DateTimePicker.date(
+      context,
+      initial: initial,
+      firstDate: isStart ? DateTime(2020) : DateUtils.dateOnly(_startDate ?? DateTime(2020)),
+      lastDate: isStart
+          ? (_endDate ?? now.add(const Duration(days: 365)))
+          : now.add(const Duration(days: 365)),
     );
     if (picked == null) return;
-    setState(() {
-      if (isStart) {
-        _startDate = picked;
-        if (_endDate != null && _endDate!.isBefore(picked)) _endDate = picked;
-      } else {
-        _endDate = picked;
+    setState(() => _setBound(isStart, picked));
+  }
+
+  Future<void> _pickTime(BuildContext context, bool isStart) async {
+    final now = DateTime.now();
+    final initial = (isStart ? _startDate : _endDate) ??
+        _withDefaultTime(isStart ? now : (_startDate ?? now), isStart: isStart);
+    final picked = await DateTimePicker.time(context, initial: initial);
+    if (picked == null) return;
+    setState(() => _setBound(isStart, picked));
+  }
+
+  /// Fixe une borne en gardant la plage cohérente (fin ≥ début).
+  void _setBound(bool isStart, DateTime value) {
+    if (isStart) {
+      _startDate = value;
+      if (_endDate != null && _endDate!.isBefore(value)) {
+        _endDate = _withDefaultTime(value, isStart: false);
+        if (_endDate!.isBefore(value)) _endDate = value;
       }
-    });
+    } else {
+      _endDate = value;
+      if (_startDate != null && _startDate!.isAfter(value)) {
+        _startDate = _withDefaultTime(value, isStart: true);
+      }
+    }
   }
 
   void _toggleAll(bool value) {
@@ -193,10 +207,10 @@ class _DashboardFilterModalState extends State<DashboardFilterModal> {
 
   void _apply() {
     DateTimeRange? dateRange;
-    if (_startDate != null && _endDate != null) {
-      dateRange = DateTimeRange(start: _startDate!, end: _endDate!);
-    } else if (_startDate != null) {
-      dateRange = DateTimeRange(start: _startDate!, end: _startDate!);
+    if (_startDate != null || _endDate != null) {
+      final start = _startDate ?? _withDefaultTime(_endDate!, isStart: true);
+      final end = _endDate ?? _withDefaultTime(_startDate!, isStart: false);
+      dateRange = DateTimeRange(start: start, end: end.isBefore(start) ? start : end);
     }
 
     // null = pas de restriction (tous sélectionnés)
@@ -220,6 +234,7 @@ class _DashboardFilterModalState extends State<DashboardFilterModal> {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final dateFmt = DateFormat('dd/MM/yyyy');
+    final timeFmt = DateFormat('HH:mm');
     return Container(
       color: AppColors.backgroundSecondary,
       child: Column(
@@ -274,7 +289,10 @@ class _DashboardFilterModalState extends State<DashboardFilterModal> {
                               value: _startDate != null
                                   ? dateFmt.format(_startDate!)
                                   : l10n.translate('dashboard.filterNoDate'),
+                              time: _startDate != null ? timeFmt.format(_startDate!) : null,
+                              timeTooltip: l10n.translate('dashboard.filterTime'),
                               onTap: () => _pickDate(context, true),
+                              onTimeTap: () => _pickTime(context, true),
                               isSet: _startDate != null,
                             ),
                           ),
@@ -285,7 +303,10 @@ class _DashboardFilterModalState extends State<DashboardFilterModal> {
                               value: _endDate != null
                                   ? dateFmt.format(_endDate!)
                                   : l10n.translate('dashboard.filterNoDate'),
+                              time: _endDate != null ? timeFmt.format(_endDate!) : null,
+                              timeTooltip: l10n.translate('dashboard.filterTime'),
                               onTap: () => _pickDate(context, false),
+                              onTimeTap: () => _pickTime(context, false),
                               isSet: _endDate != null,
                             ),
                           ),
@@ -507,64 +528,107 @@ class _DashboardFilterModalState extends State<DashboardFilterModal> {
     );
   }
 
+  /// Borne de période : date (calendrier) et heure (horloge), réglables
+  /// séparément. L'heure n'apparaît qu'une fois la date choisie.
   Widget _buildDateButton({
     required String label,
     required String value,
     required VoidCallback onTap,
+    required VoidCallback onTimeTap,
     required bool isSet,
+    required String timeTooltip,
+    String? time,
   }) {
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        padding: const EdgeInsets.symmetric(
-            horizontal: AppSpacing.md, vertical: AppSpacing.sm),
-        decoration: BoxDecoration(
-          color: isSet
-              ? AppColors.primary.withValues(alpha: 0.08)
-              : AppColors.background,
-          borderRadius: BorderRadius.circular(AppRadius.md),
-          border: Border.all(
-            color: isSet ? AppColors.primary : AppColors.surfaceBorder,
-          ),
+    final color = isSet ? AppColors.primary : AppColors.textTertiary;
+    return Container(
+      decoration: BoxDecoration(
+        color: isSet
+            ? AppColors.primary.withValues(alpha: 0.08)
+            : AppColors.background,
+        borderRadius: BorderRadius.circular(AppRadius.md),
+        border: Border.all(
+          color: isSet ? AppColors.primary : AppColors.surfaceBorder,
         ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              label,
-              style: TextStyle(
-                color: isSet ? AppColors.primary : AppColors.textSecondary,
-                fontSize: 11,
-                fontWeight: FontWeight.w500,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          InkWell(
+            onTap: onTap,
+            borderRadius: BorderRadius.circular(AppRadius.md),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(
+                  AppSpacing.md, AppSpacing.sm, AppSpacing.md, AppSpacing.xs),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    label,
+                    style: TextStyle(
+                      color: isSet ? AppColors.primary : AppColors.textSecondary,
+                      fontSize: 11,
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Row(
+                    children: [
+                      Icon(Iconsax.calendar_1, size: 14, color: color),
+                      const SizedBox(width: 4),
+                      Expanded(
+                        child: Text(
+                          value,
+                          style: TextStyle(
+                            color: isSet ? AppColors.primary : AppColors.textTertiary,
+                            fontSize: 13,
+                            fontWeight: isSet ? FontWeight.w600 : FontWeight.normal,
+                          ),
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
               ),
             ),
-            const SizedBox(height: 2),
-            Row(
-              children: [
-                Icon(
-                  Iconsax.calendar_1,
-                  size: 14,
-                  color: isSet ? AppColors.primary : AppColors.textTertiary,
-                ),
-                const SizedBox(width: 4),
-                Expanded(
-                  child: Text(
-                    value,
-                    style: TextStyle(
-                      color: isSet
-                          ? AppColors.primary
-                          : AppColors.textTertiary,
-                      fontSize: 13,
-                      fontWeight:
-                          isSet ? FontWeight.w600 : FontWeight.normal,
+          ),
+          if (time != null)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(
+                  AppSpacing.sm, 0, AppSpacing.sm, AppSpacing.sm),
+              child: Tooltip(
+                message: timeTooltip,
+                child: InkWell(
+                  onTap: onTimeTap,
+                  borderRadius: BorderRadius.circular(AppRadius.sm),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+                    decoration: BoxDecoration(
+                      color: AppColors.primary.withValues(alpha: 0.12),
+                      borderRadius: BorderRadius.circular(AppRadius.sm),
                     ),
-                    overflow: TextOverflow.ellipsis,
+                    child: Row(
+                      children: [
+                        const Icon(Iconsax.clock, size: 14, color: AppColors.primary),
+                        const SizedBox(width: 4),
+                        Text(
+                          time,
+                          style: const TextStyle(
+                            color: AppColors.primary,
+                            fontSize: 13,
+                            fontWeight: FontWeight.w600,
+                            fontFeatures: [FontFeature.tabularFigures()],
+                          ),
+                        ),
+                        const Spacer(),
+                        const Icon(Iconsax.edit_2, size: 12, color: AppColors.primary),
+                      ],
+                    ),
                   ),
                 ),
-              ],
+              ),
             ),
-          ],
-        ),
+        ],
       ),
     );
   }

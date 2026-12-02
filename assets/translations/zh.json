@@ -85,7 +85,10 @@
     "filterReset": "重置",
     "filterApply": "应用",
     "filterNoDate": "所有日期",
-    "filterClients": "客户"
+    "filterClients": "客户",
+    "filterTime": "修改时间",
+    "filterFromTime": "开始时间",
+    "filterToTime": "结束时间"
   },
   "users": {
     "management": "用户管理",
@@ -1642,6 +1645,24 @@
         "month": "30 天",
         "quarter": "90 天",
         "custom": "选择日期…"
+      },
+      "nameSub": "收件人会在邮件和跟踪页面中看到此名称。",
+      "validitySub": "链接在此日期和时间之后失效。",
+      "accessSub": "打开链接时需要输入密码。",
+      "recipientsCount": "{n} 位收件人",
+      "remainingDays": "剩余 {n} 天",
+      "remainingHours": "剩余 {n} 小时",
+      "changeExpiry": "选择结束日期和时间",
+      "passwordGenerate": "自动生成",
+      "passwordChoose": "自行设置",
+      "showPassword": "显示密码",
+      "hidePassword": "隐藏密码",
+      "selectedCount": "已选 {n} 辆",
+      "noVehicleFound": "没有符合搜索条件的车辆",
+      "strength": {
+        "weak": "弱",
+        "medium": "中",
+        "strong": "强"
       }
     },
     "shared": {

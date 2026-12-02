@@ -10,6 +10,8 @@ import 'package:pdf/widgets.dart' as pw;
 import 'package:share_plus/share_plus.dart';
 import '../../../../core/utils/file_download.dart';
 import '../../../../core/utils/pdf_utils.dart';
+import '../../../../core/utils/date_time_picker.dart';
+import '../../domain/models/dashboard_filter.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/i18n/app_localizations.dart';
 
@@ -104,7 +106,8 @@ class _KpiDetailDialogState extends State<KpiDetailDialog> {
   @override
   void initState() {
     super.initState();
-    _dateRange = widget.initialDateRange;
+    final initial = widget.initialDateRange;
+    _dateRange = initial == null ? null : DashboardFilter.normalizeRange(initial);
   }
 
   bool get _showTotals => widget.totalUnit != null;
@@ -146,9 +149,7 @@ class _KpiDetailDialogState extends State<KpiDetailDialog> {
       }
       // Filtre par plage de dates
       if (_dateRange != null && item.dateTime != null) {
-        final dt = item.dateTime!;
-        if (dt.isBefore(_dateRange!.start) ||
-            dt.isAfter(_dateRange!.end.add(const Duration(days: 1)))) {
+        if (!DashboardFilter.rangeContains(_dateRange!, item.dateTime!)) {
           return false;
         }
       }
@@ -521,7 +522,7 @@ class _KpiDetailDialogState extends State<KpiDetailDialog> {
                     Expanded(
                       child: Text(
                         _dateRange != null
-                            ? '${_formatDate(_dateRange!.start)} — ${_formatDate(_dateRange!.end)}'
+                            ? '${DashboardFilter.formatDateTime(_dateRange!.start)} — ${DashboardFilter.formatDateTime(_dateRange!.end)}'
                             : l10n.translate(
                                 'directionDashboard.filterByDate'),
                         style: TextStyle(
@@ -542,6 +543,29 @@ class _KpiDetailDialogState extends State<KpiDetailDialog> {
                 ),
               ),
             ),
+            // Heures de début et de fin (la plage choisie couvre 00:00 → 23:59)
+            if (_dateRange != null) ...[
+              const SizedBox(height: AppSpacing.xs),
+              Row(
+                children: [
+                  Expanded(
+                    child: _timeChip(
+                      l10n.translate('dashboard.filterFromTime'),
+                      _dateRange!.start,
+                      () => _pickRangeTime(context, isStart: true),
+                    ),
+                  ),
+                  const SizedBox(width: AppSpacing.sm),
+                  Expanded(
+                    child: _timeChip(
+                      l10n.translate('dashboard.filterToTime'),
+                      _dateRange!.end,
+                      () => _pickRangeTime(context, isStart: false),
+                    ),
+                  ),
+                ],
+              ),
+            ],
           ],
           // Filtre par client (pesées — T.37)
           if (widget.enableClientFilter) ...[
@@ -661,11 +685,71 @@ class _KpiDetailDialogState extends State<KpiDetailDialog> {
         child: child!,
       ),
     );
-    if (range != null) setState(() => _dateRange = range);
+    if (range == null) return;
+    // Jours entiers par défaut ; les heures se règlent ensuite.
+    final prev = _dateRange;
+    setState(() => _dateRange = DateTimeRange(
+          start: DateTime(range.start.year, range.start.month, range.start.day,
+              prev?.start.hour ?? 0, prev?.start.minute ?? 0),
+          end: DateTime(range.end.year, range.end.month, range.end.day,
+              prev?.end.hour ?? 23, prev?.end.minute ?? 59),
+        ));
   }
 
-  String _formatDate(DateTime dt) =>
-      '${dt.day.toString().padLeft(2, '0')}/${dt.month.toString().padLeft(2, '0')}/${dt.year}';
+  Future<void> _pickRangeTime(BuildContext context, {required bool isStart}) async {
+    final range = _dateRange;
+    if (range == null) return;
+    final picked =
+        await DateTimePicker.time(context, initial: isStart ? range.start : range.end);
+    if (picked == null || !mounted) return;
+    var start = isStart ? picked : range.start;
+    var end = isStart ? range.end : picked;
+    if (end.isBefore(start)) {
+      if (isStart) {
+        end = start;
+      } else {
+        start = end;
+      }
+    }
+    setState(() => _dateRange = DateTimeRange(start: start, end: end));
+  }
+
+  Widget _timeChip(String label, DateTime value, VoidCallback onTap) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(AppRadius.sm),
+      child: Container(
+        padding: const EdgeInsets.symmetric(
+            horizontal: AppSpacing.sm, vertical: AppSpacing.xs),
+        decoration: BoxDecoration(
+          color: widget.color.withValues(alpha: 0.08),
+          borderRadius: BorderRadius.circular(AppRadius.sm),
+          border: Border.all(color: widget.color.withValues(alpha: 0.4)),
+        ),
+        child: Row(
+          children: [
+            Icon(Iconsax.clock, size: 14, color: widget.color),
+            const SizedBox(width: 6),
+            Expanded(
+              child: Text(
+                label,
+                style: const TextStyle(color: AppColors.textSecondary, fontSize: 11),
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+            Text(
+              '${value.hour.toString().padLeft(2, '0')}:${value.minute.toString().padLeft(2, '0')}',
+              style: const TextStyle(
+                color: AppColors.textPrimary,
+                fontSize: 12.5,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 
   // ── Helpers export ──────────────────────────────────────────
   List<String> _buildCsvRow(KpiDetailItem item) {
@@ -684,7 +768,7 @@ class _KpiDetailDialogState extends State<KpiDetailDialog> {
   String _periodLabel(AppLocalizations l10n) {
     final dr = _dateRange;
     if (dr == null) return l10n.translate('common.exportAllPeriods');
-    return '${_formatDate(dr.start)} → ${_formatDate(dr.end)}';
+    return DashboardFilter.formatRange(dr);
   }
 
   /// Lignes d'en-tête des exports : période + tous les filtres actifs

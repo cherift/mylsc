@@ -618,15 +618,17 @@ void main() {
         await tester.enterText(find.widgetWithText(TextField, 'Ex. : Équipe sécurité CBG'), 'Transporteur');
         // Sur mobile, la liste des véhicules est sous le formulaire (construite au défilement).
         if (size.width < 900) {
-          await tester.drag(find.byType(ListView).last, const Offset(0, -1500));
-          await tester.pump();
+          for (var i = 0; i < 8 && find.byType(CheckboxListTile).evaluate().isEmpty; i++) {
+            await tester.drag(find.byType(ListView).last, const Offset(0, -800));
+            await tester.pump();
+          }
         }
         final firstVehicle = find.byType(CheckboxListTile).first;
         await tester.ensureVisible(firstVehicle);
         await tester.pump();
         await tester.tap(firstVehicle);
         await tester.pump();
-        expect(find.text('Véhicules partagés (1)'), findsOneWidget);
+        expect(find.text('1 sélectionné(s)'), findsOneWidget);
         expect(tester.takeException(), isNull);
       });
 

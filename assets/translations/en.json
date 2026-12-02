@@ -85,7 +85,10 @@
     "filterReset": "Reset",
     "filterApply": "Apply",
     "filterNoDate": "All dates",
-    "filterClients": "Clients"
+    "filterClients": "Clients",
+    "filterTime": "Change time",
+    "filterFromTime": "Start time",
+    "filterToTime": "End time"
   },
   "users": {
     "management": "User Management",
@@ -1643,6 +1646,24 @@
         "month": "30 days",
         "quarter": "90 days",
         "custom": "Pick a date…"
+      },
+      "nameSub": "Shown to recipients in the email and on the tracking page.",
+      "validitySub": "The link stops working after this date and time.",
+      "accessSub": "A password is required to open the link.",
+      "recipientsCount": "{n} recipient(s)",
+      "remainingDays": "{n} day(s) left",
+      "remainingHours": "{n} h left",
+      "changeExpiry": "Choose end date and time",
+      "passwordGenerate": "Generate",
+      "passwordChoose": "Choose",
+      "showPassword": "Show password",
+      "hidePassword": "Hide password",
+      "selectedCount": "{n} selected",
+      "noVehicleFound": "No vehicle matches the search",
+      "strength": {
+        "weak": "Weak",
+        "medium": "Medium",
+        "strong": "Strong"
       }
     },
     "shared": {
