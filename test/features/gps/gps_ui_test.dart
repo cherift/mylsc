@@ -593,6 +593,7 @@ void main() {
       });
 
       testWidgets('éditeur — $name', (tester) async {
+        SharedPreferences.setMockInitialValues({});
         await _setSize(tester, size);
         await _pumpApp(tester, const GpsShareEditorScreen());
         expect(find.text('Nouveau partage'), findsOneWidget);

@@ -227,7 +227,15 @@
     "passwordMismatch": "两次密码输入不一致",
     "wrongPassword": "密码错误",
     "requiresRecentLogin": "请重新登录以执行此操作",
-    "emailAlreadyInUse": "该电子邮件已被其他账户使用"
+    "emailAlreadyInUse": "该电子邮件已被其他账户使用",
+    "accountSection": "账户",
+    "preferencesSection": "偏好设置",
+    "aboutSection": "关于",
+    "personalInfo": "个人信息",
+    "emailAddress": "电子邮箱",
+    "noEmail": "未设置邮箱",
+    "passwordTileHint": "修改您的密码",
+    "version": "版本 {v}"
   },
   "common": {
     "save": "保存",
@@ -1663,7 +1671,9 @@
         "weak": "弱",
         "medium": "中",
         "strong": "强"
-      }
+      },
+      "language": "邮件语言",
+      "languageSub": "所发送邮件及链接打开的跟踪页面所使用的语言。"
     },
     "shared": {
       "title": "实时 GPS 跟踪",

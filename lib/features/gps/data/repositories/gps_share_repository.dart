@@ -68,6 +68,7 @@ class GpsShareRepository {
     String? password,
     bool sendEmail = true,
     bool includePassword = false,
+    String? lang,
   }) {
     return _manage({
       'action': 'create',
@@ -78,6 +79,7 @@ class GpsShareRepository {
       if (password != null && password.isNotEmpty) 'password': password,
       'sendEmail': sendEmail,
       'includePassword': includePassword,
+      if (lang != null) 'lang': lang,
     });
   }
 
@@ -87,6 +89,7 @@ class GpsShareRepository {
     List<String>? carIds,
     List<String>? recipients,
     DateTime? expiresAt,
+    String? lang,
   }) {
     return _manage({
       'action': 'update',
@@ -95,6 +98,7 @@ class GpsShareRepository {
       if (carIds != null) 'carIds': carIds,
       if (recipients != null) 'recipients': recipients,
       if (expiresAt != null) 'expiresAt': expiresAt.millisecondsSinceEpoch,
+      if (lang != null) 'lang': lang,
     });
   }
 

@@ -61,13 +61,24 @@ String? _sharedTrackingId() {
   return id != null && RegExp(r'^[A-Za-z0-9]{10,40}$').hasMatch(id) ? id : null;
 }
 
+/// Langue imposée par le lien partagé (`&lang=en`), langue de l'e-mail reçu.
+Locale? _sharedTrackingLocale() {
+  if (_sharedTrackingId() == null) return null;
+  return switch (Uri.base.queryParameters['lang']) {
+    'fr' => const Locale('fr', 'FR'),
+    'en' => const Locale('en', 'US'),
+    'zh' => const Locale('zh', 'CN'),
+    _ => null,
+  };
+}
+
 /// Application principale LSC
 class SGLineApp extends ConsumerWidget {
   const SGLineApp({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final locale = ref.watch(localeProvider);
+    final locale = _sharedTrackingLocale() ?? ref.watch(localeProvider);
 
     return MaterialApp(
       title: 'My LSC',

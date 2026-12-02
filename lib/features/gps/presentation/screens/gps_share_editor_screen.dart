@@ -4,6 +4,7 @@ import 'package:iconsax/iconsax.dart';
 
 import '../../../../core/constants/app_constants.dart';
 import '../../../../core/i18n/app_localizations.dart';
+import '../../../../core/i18n/locale_provider.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/utils/date_time_picker.dart';
 import '../../domain/models/gps_device_model.dart';
@@ -40,6 +41,9 @@ class GpsShareEditorScreen extends ConsumerStatefulWidget {
 }
 
 class _GpsShareEditorScreenState extends ConsumerState<GpsShareEditorScreen> {
+  /// Noms des langues, chacun dans sa propre langue.
+  static const _languageNames = {'fr': 'Français', 'en': 'English', 'zh': '中文'};
+
   static final _emailRe = RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]{2,}$');
 
   final _name = TextEditingController();
@@ -54,6 +58,9 @@ class _GpsShareEditorScreenState extends ConsumerState<GpsShareEditorScreen> {
   bool _sendEmail = true;
   bool _includePassword = false;
   bool _showPassword = false;
+
+  /// Langue de l'e-mail et de la page partagée (par défaut : celle de l'app).
+  String _lang = 'fr';
   bool _saving = false;
   String _query = '';
   String? _emailError;
@@ -70,7 +77,10 @@ class _GpsShareEditorScreenState extends ConsumerState<GpsShareEditorScreen> {
       _selected.addAll(share.carIds);
       _validity = _Validity.custom;
       _expiresAt = share.expiresAt;
+      _lang = share.lang;
     } else {
+      final appLang = ref.read(localeProvider).languageCode;
+      _lang = GpsShareModel.languages.contains(appLang) ? appLang : 'fr';
       _expiresAt = _endOfDay(DateTime.now().add(_validity.duration!));
     }
   }
@@ -185,6 +195,7 @@ class _GpsShareEditorScreenState extends ConsumerState<GpsShareEditorScreen> {
           password: _generatePassword ? null : _password.text,
           sendEmail: _sendEmail && _recipients.isNotEmpty,
           includePassword: _sendEmail && _includePassword,
+          lang: _lang,
         );
       } else {
         result = await repo.updateShare(
@@ -193,6 +204,7 @@ class _GpsShareEditorScreenState extends ConsumerState<GpsShareEditorScreen> {
           carIds: _selected.toList(),
           recipients: _recipients,
           expiresAt: _expiresAt,
+          lang: _lang,
         );
       }
       if (mounted) Navigator.of(context).pop(result);
@@ -567,6 +579,32 @@ class _GpsShareEditorScreenState extends ConsumerState<GpsShareEditorScreen> {
                       ],
                     ),
                   ),
+                ),
+              ),
+            ],
+          ),
+
+          // ── Langue de l'e-mail et de la page ──────────────
+          _card(
+            icon: Iconsax.language_square,
+            title: l10n.translate('gps.share.language'),
+            subtitle: l10n.translate('gps.share.languageSub'),
+            children: [
+              SizedBox(
+                width: double.infinity,
+                child: SegmentedButton<String>(
+                  showSelectedIcon: false,
+                  style: SegmentedButton.styleFrom(
+                    selectedBackgroundColor: AppColors.primary.withValues(alpha: 0.2),
+                    selectedForegroundColor: AppColors.primary,
+                    side: const BorderSide(color: AppColors.surfaceBorder),
+                  ),
+                  segments: [
+                    for (final code in GpsShareModel.languages)
+                      ButtonSegment(value: code, label: Text(_languageNames[code]!)),
+                  ],
+                  selected: {_lang},
+                  onSelectionChanged: (v) => setState(() => _lang = v.first),
                 ),
               ),
             ],

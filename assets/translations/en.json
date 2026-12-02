@@ -227,7 +227,15 @@
     "passwordMismatch": "Passwords do not match",
     "wrongPassword": "Incorrect password",
     "requiresRecentLogin": "Please sign in again to perform this action",
-    "emailAlreadyInUse": "This email is already used by another account"
+    "emailAlreadyInUse": "This email is already used by another account",
+    "accountSection": "Account",
+    "preferencesSection": "Preferences",
+    "aboutSection": "About",
+    "personalInfo": "Personal information",
+    "emailAddress": "Email address",
+    "noEmail": "No address",
+    "passwordTileHint": "Change your password",
+    "version": "Version {v}"
   },
   "common": {
     "save": "Save",
@@ -1664,7 +1672,9 @@
         "weak": "Weak",
         "medium": "Medium",
         "strong": "Strong"
-      }
+      },
+      "language": "Email language",
+      "languageSub": "Language of the email sent and of the tracking page opened from the link."
     },
     "shared": {
       "title": "Live GPS tracking",

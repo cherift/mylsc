@@ -12,12 +12,12 @@ import '../screens/gps_share_editor_screen.dart';
 import 'gps_format.dart';
 
 /// Lien public d'un partage (même forme que `shareUrl` côté Cloud Functions).
-String gpsShareLink(String shareId) {
+String gpsShareLink(String shareId, {String? lang}) {
   final base = Uri.base;
   final origin = base.hasScheme && base.scheme.startsWith('http')
       ? '${base.scheme}://${base.authority}'
       : 'https://soguifleet-manager.web.app';
-  return '$origin/?suivi=$shareId';
+  return '$origin/?suivi=$shareId${lang == null ? '' : '&lang=$lang'}';
 }
 
 /// Message d'erreur lisible d'un appel au callable `manageGpsShare`.
@@ -203,7 +203,7 @@ class _GpsShareCardState extends ConsumerState<GpsShareCard> {
 
   Future<void> _copyLink() async {
     final l10n = AppLocalizations.of(context);
-    await Clipboard.setData(ClipboardData(text: gpsShareLink(_share.id)));
+    await Clipboard.setData(ClipboardData(text: gpsShareLink(_share.id, lang: _share.lang)));
     if (mounted) _snack(l10n.translate('gps.share.linkCopied'));
   }
 

@@ -43,6 +43,7 @@ class GpsShareModel {
     this.lastAccessAt,
     this.lastEmailAt,
     this.accessCount = 0,
+    this.lang = 'fr',
   });
 
   factory GpsShareModel.fromJson(Map<String, dynamic> json, {required String id}) {
@@ -64,8 +65,12 @@ class GpsShareModel {
       lastAccessAt: _date(json['lastAccessAt']),
       lastEmailAt: _date(json['lastEmailAt']),
       accessCount: (json['accessCount'] as num?)?.toInt() ?? 0,
+      lang: json['lang'] as String? ?? 'fr',
     );
   }
+
+  /// Langues proposées pour l'e-mail et la page partagée.
+  static const languages = ['fr', 'en', 'zh'];
 
   final String id;
   final String name;
@@ -84,6 +89,9 @@ class GpsShareModel {
   /// Nombre de consultations (au plus une comptée toutes les 5 min).
   final int accessCount;
 
+  /// Langue de l'e-mail et de la page partagée (`fr`, `en`, `zh`).
+  final String lang;
+
   GpsShareState state([DateTime? now]) {
     if (!isActive) return GpsShareState.revoked;
     if (!expiresAt.isAfter(now ?? DateTime.now())) return GpsShareState.expired;
@@ -101,6 +109,7 @@ class GpsShareModel {
         'expiresAt': Timestamp.fromDate(expiresAt),
         'isActive': isActive,
         'accessCount': accessCount,
+        'lang': lang,
       };
 
   GpsShareModel copyWith({
@@ -110,6 +119,7 @@ class GpsShareModel {
     List<String>? recipients,
     DateTime? expiresAt,
     bool? isActive,
+    String? lang,
   }) {
     return GpsShareModel(
       id: id,
@@ -126,6 +136,7 @@ class GpsShareModel {
       lastAccessAt: lastAccessAt,
       lastEmailAt: lastEmailAt,
       accessCount: accessCount,
+      lang: lang ?? this.lang,
     );
   }
 }

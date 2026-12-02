@@ -115,8 +115,17 @@ export function normalizeRecipients(raw: unknown): string[] {
   return emails;
 }
 
-function shareUrl(shareId: string): string {
-  return `${APP_URL.value().replace(/\/+$/, "")}/?suivi=${encodeURIComponent(shareId)}`;
+/** Langues des e-mails et de la page partagée (celles de l'app). */
+export type ShareLang = "fr" | "en" | "zh";
+export const SHARE_LANGS: readonly ShareLang[] = ["fr", "en", "zh"];
+
+export function parseLang(raw: unknown, fallback: ShareLang = "fr"): ShareLang {
+  return typeof raw === "string" && (SHARE_LANGS as readonly string[]).includes(raw) ? (raw as ShareLang) : fallback;
+}
+
+/** Lien public ; `lang` ouvre la page dans la langue de l'e-mail. */
+export function shareUrl(shareId: string, lang: ShareLang = "fr", base = APP_URL.value()): string {
+  return `${base.replace(/\/+$/, "")}/?suivi=${encodeURIComponent(shareId)}&lang=${lang}`;
 }
 
 // =============== DIRECTION : GESTION DES PARTAGES ===============
@@ -131,6 +140,7 @@ interface ManageRequest {
   password?: unknown;
   sendEmail?: unknown;
   includePassword?: unknown;
+  lang?: unknown;
 }
 
 async function requireDirection(db: Firestore, uid: string | undefined): Promise<{ uid: string; name: string }> {
@@ -178,48 +188,110 @@ async function loadVehicles(db: Firestore, raw: unknown): Promise<{ carIds: stri
   return { carIds, vehicles: snaps.map((s) => ({ carId: s.id, label: vehicleLabel(s.data()!) })) };
 }
 
-function shareEmail(p: {
+/** Textes de l'e-mail de partage, par langue. */
+const EMAIL_TEXT: Record<ShareLang, {
+  locale: string;
+  tag: string;
+  subject: (name: string) => string;
+  hello: string;
+  defaultSender: string;
+  access: (sender: string, vehicles: string, date: string) => string;
+  vehicles: (n: number) => string;
+  button: string;
+  password: string;
+  passwordLater: (sender: string) => string;
+  link: string;
+  personal: string;
+}> = {
+  fr: {
+    locale: "fr-FR",
+    tag: "MY LSC · SUIVI GPS",
+    subject: (name) => `Suivi GPS en direct — ${name}`,
+    hello: "Bonjour,",
+    defaultSender: "La direction",
+    access: (sender, vehicles, date) =>
+      `${sender} vous donne accès au suivi en direct de ${vehicles}, jusqu'au ${date}.`,
+    vehicles: (n) => `${n} véhicule${n > 1 ? "s" : ""}`,
+    button: "Ouvrir le suivi en direct",
+    password: "Mot de passe :",
+    passwordLater: (sender) => `Le mot de passe vous sera communiqué séparément par ${sender}.`,
+    link: "Lien :",
+    personal: "Ce lien est personnel : ne le transférez pas.",
+  },
+  en: {
+    locale: "en-GB",
+    tag: "MY LSC · GPS TRACKING",
+    subject: (name) => `Live GPS tracking — ${name}`,
+    hello: "Hello,",
+    defaultSender: "Management",
+    access: (sender, vehicles, date) =>
+      `${sender} has given you access to the live tracking of ${vehicles}, until ${date}.`,
+    vehicles: (n) => `${n} vehicle${n > 1 ? "s" : ""}`,
+    button: "Open live tracking",
+    password: "Password:",
+    passwordLater: (sender) => `${sender} will send you the password separately.`,
+    link: "Link:",
+    personal: "This link is personal: please do not forward it.",
+  },
+  zh: {
+    locale: "zh-CN",
+    tag: "MY LSC · GPS 跟踪",
+    subject: (name) => `GPS 实时跟踪 — ${name}`,
+    hello: "您好，",
+    defaultSender: "管理层",
+    access: (sender, vehicles, date) => `${sender}已授权您实时跟踪${vehicles}，有效期至 ${date}。`,
+    vehicles: (n) => ` ${n} 辆车`,
+    button: "打开实时跟踪",
+    password: "密码：",
+    passwordLater: (sender) => `密码将由${sender}另行发送给您。`,
+    link: "链接：",
+    personal: "此链接仅供您本人使用，请勿转发。",
+  },
+};
+
+export function shareEmail(p: {
   name: string;
   url: string;
   vehicles: number;
   expiresAt: Date;
   sender: string;
   password?: string;
+  lang?: ShareLang;
 }): { subject: string; html: string; text: string } {
-  const date = p.expiresAt.toLocaleString("fr-FR", { timeZone: "Africa/Conakry", dateStyle: "long", timeStyle: "short" });
-  const dateEn = p.expiresAt.toLocaleString("en-GB", { timeZone: "Africa/Conakry", dateStyle: "long", timeStyle: "short" });
-  const name = escapeHtml(p.name);
-  const sender = escapeHtml(p.sender || "la direction");
-  const passwordFr = p.password
-    ? `<p>Mot de passe : <strong style="font-family:monospace;font-size:16px">${escapeHtml(p.password)}</strong></p>`
-    : `<p>Le mot de passe vous sera communiqué séparément par ${sender}.</p>`;
-  const passwordEn = p.password
-    ? `Password: <strong style="font-family:monospace">${escapeHtml(p.password)}</strong>`
-    : "The password will be sent to you separately.";
-  const html = `<!doctype html><html><body style="margin:0;background:#f3f4f6;font-family:Arial,Helvetica,sans-serif;color:#111827">
+  const t = EMAIL_TEXT[p.lang ?? "fr"];
+  const date = p.expiresAt.toLocaleString(t.locale, { timeZone: "Africa/Conakry", dateStyle: "long", timeStyle: "short" });
+  const senderText = p.sender || t.defaultSender;
+  const vehicles = t.vehicles(p.vehicles);
+  const passwordHtml = p.password
+    ? `<p>${t.password} <strong style="font-family:monospace;font-size:16px">${escapeHtml(p.password)}</strong></p>`
+    : `<p>${escapeHtml(t.passwordLater(senderText))}</p>`;
+  const accessHtml = escapeHtml(t.access(senderText, vehicles, date))
+    .replace(escapeHtml(vehicles), `<strong>${escapeHtml(vehicles)}</strong>`)
+    .replace(escapeHtml(date), `<strong>${escapeHtml(date)}</strong>`);
+  const url = escapeHtml(p.url);
+  const html = `<!doctype html><html lang="${p.lang ?? "fr"}"><body style="margin:0;background:#f3f4f6;font-family:Arial,Helvetica,sans-serif;color:#111827">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="padding:24px 12px"><tr><td align="center">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;background:#ffffff;border-radius:12px;padding:28px">
 <tr><td>
-<p style="margin:0 0 4px;color:#0066FF;font-weight:bold;font-size:13px;letter-spacing:.5px">MY LSC · SUIVI GPS</p>
-<h1 style="margin:0 0 16px;font-size:20px">${name}</h1>
-<p>Bonjour,</p>
-<p>${sender} vous donne accès au suivi en direct de <strong>${p.vehicles} véhicule${p.vehicles > 1 ? "s" : ""}</strong>, jusqu'au <strong>${escapeHtml(date)}</strong>.</p>
-<p style="text-align:center;margin:28px 0"><a href="${escapeHtml(p.url)}" style="background:#0066FF;color:#ffffff;text-decoration:none;padding:12px 22px;border-radius:8px;font-weight:bold;display:inline-block">Ouvrir le suivi en direct</a></p>
-${passwordFr}
-<p style="font-size:12px;color:#6b7280">Lien : <a href="${escapeHtml(p.url)}" style="color:#0066FF">${escapeHtml(p.url)}</a><br>Ce lien est personnel : ne le transférez pas.</p>
-<hr style="border:none;border-top:1px solid #e5e7eb;margin:20px 0">
-<p style="font-size:12px;color:#6b7280">You have been given access to the live GPS tracking of ${p.vehicles} vehicle${p.vehicles > 1 ? "s" : ""} until ${escapeHtml(dateEn)}. ${passwordEn}</p>
+<p style="margin:0 0 4px;color:#0066FF;font-weight:bold;font-size:13px;letter-spacing:.5px">${t.tag}</p>
+<h1 style="margin:0 0 16px;font-size:20px">${escapeHtml(p.name)}</h1>
+<p>${t.hello}</p>
+<p>${accessHtml}</p>
+<p style="text-align:center;margin:28px 0"><a href="${url}" style="background:#0066FF;color:#ffffff;text-decoration:none;padding:12px 22px;border-radius:8px;font-weight:bold;display:inline-block">${t.button}</a></p>
+${passwordHtml}
+<p style="font-size:12px;color:#6b7280">${t.link} <a href="${url}" style="color:#0066FF">${url}</a><br>${t.personal}</p>
+<p style="font-size:11px;color:#9ca3af;margin-top:20px">My LSC by Sogela</p>
 </td></tr></table></td></tr></table></body></html>`;
   const text = [
-    `My LSC — Suivi GPS : ${p.name}`,
+    `My LSC — ${t.subject(p.name)}`,
     "",
-    `${p.sender || "La direction"} vous donne accès au suivi en direct de ${p.vehicles} véhicule(s), jusqu'au ${date}.`,
-    `Lien : ${p.url}`,
-    p.password ? `Mot de passe : ${p.password}` : "Le mot de passe vous sera communiqué séparément.",
-    "",
-    `Live GPS tracking of ${p.vehicles} vehicle(s) until ${dateEn}: ${p.url}`,
+    t.hello,
+    t.access(senderText, vehicles, date),
+    `${t.link} ${p.url}`,
+    p.password ? `${t.password} ${p.password}` : t.passwordLater(senderText),
+    t.personal,
   ].join("\n");
-  return { subject: `Suivi GPS en direct — ${p.name}`, html, text };
+  return { subject: t.subject(p.name), html, text };
 }
 
 async function emailRecipients(
@@ -267,6 +339,7 @@ export async function manageGpsShare(req: CallableRequest<ManageRequest>) {
       const expiresAt = parseExpiry(data.expiresAt, now);
       const { carIds, vehicles } = await loadVehicles(db, data.carIds);
       const password = parsePassword(data.password);
+      const lang = parseLang(data.lang);
       const ref = col.doc();
       const batch = db.batch();
       batch.set(ref, {
@@ -275,6 +348,7 @@ export async function manageGpsShare(req: CallableRequest<ManageRequest>) {
         vehicles,
         recipients,
         expiresAt,
+        lang,
         isActive: true,
         createdBy: me.uid,
         createdByName: me.name,
@@ -292,7 +366,7 @@ export async function manageGpsShare(req: CallableRequest<ManageRequest>) {
       });
       await batch.commit();
 
-      const url = shareUrl(ref.id);
+      const url = shareUrl(ref.id, lang);
       let result = { emailed: 0, emailErrors: [] as string[] };
       if (data.sendEmail === true && recipients.length > 0) {
         result = await emailRecipients(
@@ -304,6 +378,7 @@ export async function manageGpsShare(req: CallableRequest<ManageRequest>) {
             expiresAt: expiresAt.toDate(),
             sender: me.name,
             password: data.includePassword === true ? password : undefined,
+            lang,
           }),
         );
         if (result.emailed > 0) await ref.update({ lastEmailAt: FieldValue.serverTimestamp() });
@@ -319,8 +394,9 @@ export async function manageGpsShare(req: CallableRequest<ManageRequest>) {
       if (data.recipients !== undefined) patch.recipients = normalizeRecipients(data.recipients);
       if (data.expiresAt !== undefined) patch.expiresAt = parseExpiry(data.expiresAt, now);
       if (data.carIds !== undefined) Object.assign(patch, await loadVehicles(db, data.carIds));
+      if (data.lang !== undefined) patch.lang = parseLang(data.lang);
       await snap.ref.update(patch);
-      return { shareId: snap.id, url: shareUrl(snap.id) };
+      return { shareId: snap.id, url: shareUrl(snap.id, parseLang(patch.lang ?? snap.get("lang"))) };
     }
 
     case "revoke": {
@@ -345,18 +421,20 @@ export async function manageGpsShare(req: CallableRequest<ManageRequest>) {
       if (share.isActive !== true) throw new HttpsError("failed-precondition", "Partage révoqué");
       const recipients = share.recipients as string[];
       if (!recipients?.length) throw new HttpsError("failed-precondition", "Aucun destinataire");
+      const lang = parseLang(data.lang, parseLang(share.lang));
       const result = await emailRecipients(
         recipients,
         shareEmail({
           name: share.name,
-          url: shareUrl(snap.id),
+          url: shareUrl(snap.id, lang),
           vehicles: (share.carIds as string[]).length,
           expiresAt: (share.expiresAt as Timestamp).toDate(),
           sender: me.name,
+          lang,
         }),
       );
       if (result.emailed > 0) await snap.ref.update({ lastEmailAt: FieldValue.serverTimestamp() });
-      return { shareId: snap.id, url: shareUrl(snap.id), ...result };
+      return { shareId: snap.id, url: shareUrl(snap.id, lang), ...result };
     }
 
     case "resetPassword": {
@@ -371,7 +449,8 @@ export async function manageGpsShare(req: CallableRequest<ManageRequest>) {
         lockedUntil: null,
       });
       await snap.ref.update({ updatedAt: FieldValue.serverTimestamp(), updatedBy: me.uid });
-      const url = shareUrl(snap.id);
+      const lang = parseLang(data.lang, parseLang(share.lang));
+      const url = shareUrl(snap.id, lang);
       let result = { emailed: 0, emailErrors: [] as string[] };
       const recipients = (share.recipients as string[]) ?? [];
       if (data.sendEmail === true && recipients.length > 0) {
@@ -384,6 +463,7 @@ export async function manageGpsShare(req: CallableRequest<ManageRequest>) {
             expiresAt: (share.expiresAt as Timestamp).toDate(),
             sender: me.name,
             password: data.includePassword === true ? password : undefined,
+            lang,
           }),
         );
         if (result.emailed > 0) await snap.ref.update({ lastEmailAt: FieldValue.serverTimestamp() });

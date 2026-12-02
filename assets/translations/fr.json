@@ -227,7 +227,15 @@
     "passwordMismatch": "Les mots de passe ne correspondent pas",
     "wrongPassword": "Mot de passe incorrect",
     "requiresRecentLogin": "Veuillez vous reconnecter pour effectuer cette action",
-    "emailAlreadyInUse": "Cet email est déjà utilisé par un autre compte"
+    "emailAlreadyInUse": "Cet email est déjà utilisé par un autre compte",
+    "accountSection": "Compte",
+    "preferencesSection": "Préférences",
+    "aboutSection": "À propos",
+    "personalInfo": "Informations personnelles",
+    "emailAddress": "Adresse e-mail",
+    "noEmail": "Aucune adresse",
+    "passwordTileHint": "Modifier votre mot de passe",
+    "version": "Version {v}"
   },
   "common": {
     "save": "Enregistrer",
@@ -1705,7 +1713,9 @@
         "weak": "Faible",
         "medium": "Moyen",
         "strong": "Fort"
-      }
+      },
+      "language": "Langue de l'e-mail",
+      "languageSub": "Langue de l'e-mail envoyé et de la page de suivi ouverte par le lien."
     },
     "shared": {
       "title": "Suivi GPS en direct",

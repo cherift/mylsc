@@ -31,4 +31,27 @@ assert.throws(() => sh.normalizeRecipients(["pas-une-adresse"]));
 assert.strictEqual(sh.vehicleLabel({ truckId: "t", numeroInterneFlotte: "AT068", immatriculation: "AV-2505" }), "AT068 · AV-2505");
 assert.strictEqual(sh.vehicleLabel({ truckId: null, name: "106 BL-3150-02" }), "106 BL-3150-02");
 
+// Langue de l'e-mail et du lien
+assert.strictEqual(sh.parseLang("en"), "en");
+assert.strictEqual(sh.parseLang("de"), "fr");
+assert.strictEqual(sh.parseLang(undefined, "zh"), "zh");
+assert.strictEqual(sh.shareUrl("AbCdEfGhIj", "en", "https://x.web.app/"), "https://x.web.app/?suivi=AbCdEfGhIj&lang=en");
+const mail = (lang: sh.ShareLang, password?: string) =>
+  sh.shareEmail({ name: "Équipe <CBG>", url: "https://x/?suivi=a", vehicles: 2, expiresAt: new Date(Date.UTC(2026, 11, 9, 23, 59)), sender: "A. Touré", password, lang });
+const fr = mail("fr");
+assert.strictEqual(fr.subject, "Suivi GPS en direct — Équipe <CBG>");
+assert.match(fr.html, /<strong>2 véhicules<\/strong>/);
+assert.match(fr.html, /Équipe &lt;CBG&gt;/, "nom échappé");
+assert.match(fr.text, /communiqué séparément/);
+const en = mail("en", "Kx7m-Qp4r-Zt9w");
+assert.strictEqual(en.subject, "Live GPS tracking — Équipe <CBG>");
+assert.match(en.html, /Open live tracking/);
+assert.match(en.html, /December 2026/);
+assert.match(en.text, /Password: Kx7m-Qp4r-Zt9w/);
+assert.doesNotMatch(en.html, /véhicule|Bonjour/, "pas de français dans l'e-mail anglais");
+const zh = mail("zh");
+assert.match(zh.subject, /GPS 实时跟踪/);
+assert.match(zh.html, /打开实时跟踪/);
+assert.match(zh.html, /2026年12月/);
+
 console.log("Partage : tous les tests passent");
