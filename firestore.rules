@@ -615,7 +615,9 @@ service cloud.firestore {
     }
 
     match /gps_tracks/{trackId} {
-      allow read: if canReadGps(resource.data.fleetId);
+      // Un jour sans point n'a pas de document : sa lecture (null) ne révèle rien.
+      allow get: if isActiveUser() && (resource == null || canReadGps(resource.data.fleetId));
+      allow list: if canReadGps(resource.data.fleetId);
       allow write: if false;
     }
 

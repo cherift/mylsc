@@ -39,31 +39,36 @@ final gpsCanLinkTrucksProvider = Provider<bool>((ref) {
   return user?.hasPermission(Permission.editVehicles) ?? false;
 });
 
-bool _inScope(String? fleetId, Set<String>? scope) =>
-    scope == null || (fleetId != null && scope.contains(fleetId));
+/// Flux construit d'après le périmètre : rien tant qu'il se charge.
+Stream<T> _scoped<T>(
+  AsyncValue<Set<String>?> scope,
+  Stream<T> Function(Set<String>? fleetIds) build,
+) {
+  return scope.when(
+    data: build,
+    loading: Stream<T>.empty,
+    error: Stream<T>.error,
+  );
+}
 
 // =============== BALISES ===============
 
-final _allGpsDevicesProvider = StreamProvider<List<GpsDeviceModel>>((ref) {
-  return ref.watch(gpsRepositoryProvider).watchDevices();
+/// Balises lisibles par l'utilisateur, requêtées selon son périmètre (les règles
+/// Firestore refusent une lecture de toute la collection à un superviseur flotte).
+final _scopedGpsDevicesProvider = StreamProvider<List<GpsDeviceModel>>((ref) {
+  final repo = ref.watch(gpsRepositoryProvider);
+  return _scoped(ref.watch(gpsFleetScopeProvider), (fleetIds) => repo.watchDevices(fleetIds: fleetIds));
 });
 
 /// Balises visibles, triées : en mouvement d'abord, puis par nom.
 final gpsDevicesProvider = Provider<AsyncValue<List<GpsDeviceModel>>>((ref) {
-  final scopeAsync = ref.watch(gpsFleetScopeProvider);
-  final devicesAsync = ref.watch(_allGpsDevicesProvider);
-  return scopeAsync.when(
-    loading: () => const AsyncValue.loading(),
-    error: AsyncValue.error,
-    data: (scope) => devicesAsync.whenData((devices) {
-      final visible = devices.where((d) => _inScope(d.fleetId, scope)).toList()
-        ..sort((a, b) {
-          final byStatus = a.status.index.compareTo(b.status.index);
-          return byStatus != 0 ? byStatus : a.displayName.compareTo(b.displayName);
-        });
-      return visible;
-    }),
-  );
+  return ref.watch(_scopedGpsDevicesProvider).whenData(
+        (devices) => [...devices]
+          ..sort((a, b) {
+            final byStatus = a.status.index.compareTo(b.status.index);
+            return byStatus != 0 ? byStatus : a.displayName.compareTo(b.displayName);
+          }),
+      );
 });
 
 /// Nombre de balises par statut (bandeau de compteurs).
@@ -76,22 +81,37 @@ final gpsStatusCountsProvider = Provider<Map<GpsVehicleStatus, int>>((ref) {
   return counts;
 });
 
-/// Balise associée à un camion My LSC.
+/// Balise associée à un camion My LSC (parmi les balises visibles).
 final gpsDeviceForTruckProvider = Provider.family<GpsDeviceModel?, String>((ref, truckId) {
-  final devices = ref.watch(_allGpsDevicesProvider).valueOrNull ?? const [];
+  final devices = ref.watch(gpsDevicesProvider).valueOrNull ?? const [];
   for (final d in devices) {
     if (d.truckId == truckId) return d;
   }
   return null;
 });
 
+/// Chauffeurs des vacations actives pour une liste de camions (clé : ids triés,
+/// séparés par des virgules, pour ne pas relancer les requêtes à chaque minute).
+final _scopedDriversProvider = StreamProvider.family<Map<String, String>, String>((ref, key) {
+  final ids = key.isEmpty ? <String>{} : key.split(',').toSet();
+  return ref.watch(gpsRepositoryProvider).watchActiveDrivers(ids);
+});
+
 /// Chauffeur de la vacation en cours, par camion.
 final gpsDriverByTruckProvider = Provider<Map<String, String>>((ref) {
-  final shifts = ref.watch(activeShiftsStreamProvider).valueOrNull ?? const [];
-  return {
-    for (final s in shifts)
-      if (s.truckId.isNotEmpty && s.driverName.isNotEmpty) s.truckId: s.driverName,
-  };
+  final scope = ref.watch(gpsFleetScopeProvider).valueOrNull;
+  if (scope == null && ref.watch(gpsFleetScopeProvider).hasValue) {
+    // Direction, superviseur général : toutes les vacations actives.
+    final shifts = ref.watch(activeShiftsStreamProvider).valueOrNull ?? const [];
+    return {
+      for (final s in shifts)
+        if (s.truckId.isNotEmpty && s.driverName.isNotEmpty) s.truckId: s.driverName,
+    };
+  }
+  // Superviseur flotte : uniquement les camions de ses flottes, un par un.
+  final devices = ref.watch(gpsDevicesProvider).valueOrNull ?? const [];
+  final ids = {for (final d in devices) if (d.truckId != null) d.truckId!}.toList()..sort();
+  return ref.watch(_scopedDriversProvider(ids.join(','))).valueOrNull ?? const {};
 });
 
 // =============== HISTORIQUE ===============
@@ -108,29 +128,23 @@ final gpsTruckEventsProvider = FutureProvider.autoDispose.family<
     ({List<WeighingRecordModel> weighings, List<FuelRequestModel> fuel}),
     (String, DateTime, DateTime)>((ref, query) {
   final (truckId, from, to) = query;
-  return ref.watch(gpsRepositoryProvider).getTruckEvents(truckId, from, to);
+  // Superviseur flotte : la requête carburant doit porter sur sa flotte (règle `fuel_requests`).
+  final scoped = ref.read(gpsFleetScopeProvider).valueOrNull != null;
+  final fleetId = scoped ? ref.read(gpsDeviceForTruckProvider(truckId))?.fleetId : null;
+  return ref.watch(gpsRepositoryProvider).getTruckEvents(truckId, from, to, fleetId: fleetId);
 });
 
 // =============== ALERTES ===============
 
-final _allGpsAlertsProvider = StreamProvider<List<GpsAlertModel>>((ref) {
-  return ref.watch(gpsRepositoryProvider).watchAlerts();
+final _scopedGpsAlertsProvider = StreamProvider<List<GpsAlertModel>>((ref) {
+  final repo = ref.watch(gpsRepositoryProvider);
+  return _scoped(ref.watch(gpsFleetScopeProvider), (fleetIds) => repo.watchAlerts(fleetIds: fleetIds));
 });
 
-/// Alertes visibles (les alertes système ne sont montrées qu'aux rôles sans
-/// restriction de flotte).
+/// Alertes visibles. Les alertes système (sans flotte) ne remontent que pour les
+/// rôles sans restriction de flotte : la requête par flotte les exclut d'elle-même.
 final gpsAlertsProvider = Provider<AsyncValue<List<GpsAlertModel>>>((ref) {
-  final scopeAsync = ref.watch(gpsFleetScopeProvider);
-  final alertsAsync = ref.watch(_allGpsAlertsProvider);
-  return scopeAsync.when(
-    loading: () => const AsyncValue.loading(),
-    error: AsyncValue.error,
-    data: (scope) => alertsAsync.whenData(
-      (alerts) => alerts
-          .where((a) => a.isSystem ? scope == null : _inScope(a.fleetId, scope))
-          .toList(),
-    ),
-  );
+  return ref.watch(_scopedGpsAlertsProvider);
 });
 
 final gpsUnreadAlertsCountProvider = Provider<int>((ref) {

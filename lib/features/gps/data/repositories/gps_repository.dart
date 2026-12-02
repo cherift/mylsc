@@ -1,5 +1,8 @@
+import 'dart:async';
+
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:cloud_functions/cloud_functions.dart';
+import 'package:flutter/foundation.dart';
 
 import '../../../fuel/domain/models/fuel_request_model.dart';
 import '../../../weighing/domain/models/weighing_record_model.dart';
@@ -24,28 +27,104 @@ class GpsRepository {
   static const tracksCollection = 'gps_tracks';
   static const alertsCollection = 'gps_alerts';
 
-  /// Dernier état de toutes les balises (≈ 70 documents, mis à jour chaque minute).
-  Stream<List<GpsDeviceModel>> watchDevices() {
-    return _db.collection(devicesCollection).snapshots().map(
-          (snap) => snap.docs
-              .map((d) => GpsDeviceModel.fromJson(d.data(), id: d.id))
-              .toList(),
-        );
+  /// Dernier état des balises (≈ 70 documents, mis à jour chaque minute).
+  ///
+  /// [fleetIds] null : toute la flotte (direction, superviseur général). Sinon,
+  /// une requête `fleetId ==` par flotte : les règles Firestore n'autorisent pas
+  /// un superviseur flotte à lire la collection entière (une requête qui pourrait
+  /// renvoyer un document interdit est refusée en bloc, elle n'est pas filtrée).
+  Stream<List<GpsDeviceModel>> watchDevices({Set<String>? fleetIds}) {
+    List<GpsDeviceModel> parse(QuerySnapshot<Map<String, dynamic>> snap) =>
+        snap.docs.map((d) => GpsDeviceModel.fromJson(d.data(), id: d.id)).toList();
+
+    final col = _db.collection(devicesCollection);
+    if (fleetIds == null) return col.snapshots().map(parse);
+    return mergeLatest([
+      for (final id in fleetIds) col.where('fleetId', isEqualTo: id).snapshots().map(parse),
+    ]);
   }
 
-  /// Alertes les plus récentes (le filtrage par flotte se fait côté client pour
-  /// éviter un index composite par combinaison de filtres).
-  Stream<List<GpsAlertModel>> watchAlerts({int limit = 300}) {
-    return _db
-        .collection(alertsCollection)
-        .orderBy('time', descending: true)
-        .limit(limit)
-        .snapshots()
-        .map(
-          (snap) => snap.docs
-              .map((d) => GpsAlertModel.fromJson(d.data(), id: d.id))
-              .toList(),
-        );
+  /// Alertes les plus récentes. Superviseur flotte : une requête par flotte
+  /// (index composite `gps_alerts` fleetId ↑ time ↓), sans les alertes système.
+  Stream<List<GpsAlertModel>> watchAlerts({Set<String>? fleetIds, int limit = 300}) {
+    List<GpsAlertModel> parse(QuerySnapshot<Map<String, dynamic>> snap) =>
+        snap.docs.map((d) => GpsAlertModel.fromJson(d.data(), id: d.id)).toList();
+
+    final col = _db.collection(alertsCollection);
+    if (fleetIds == null) {
+      return col.orderBy('time', descending: true).limit(limit).snapshots().map(parse);
+    }
+    return mergeLatest([
+      for (final id in fleetIds)
+        col
+            .where('fleetId', isEqualTo: id)
+            .orderBy('time', descending: true)
+            .limit(limit)
+            .snapshots()
+            .map(parse),
+    ]).map((alerts) => alerts..sort((a, b) => b.time.compareTo(a.time)));
+  }
+
+  /// Chauffeur de la vacation active, par camion, pour une liste de camions
+  /// (requête `truckId ==` + `status == active` par camion, autorisée au
+  /// superviseur de la flotte du camion).
+  Stream<Map<String, String>> watchActiveDrivers(Set<String> truckIds) {
+    if (truckIds.isEmpty) return Stream.value(const {});
+    final col = _db.collection('shifts');
+    return mergeLatest([
+      for (final id in truckIds)
+        col
+            .where('truckId', isEqualTo: id)
+            .where('status', isEqualTo: 'active')
+            .limit(1)
+            .snapshots()
+            .map((snap) => [
+                  for (final d in snap.docs)
+                    if ((d.data()['driverName'] as String? ?? '').isNotEmpty)
+                      MapEntry(id, d.data()['driverName'] as String),
+                ]),
+    ]).map(Map<String, String>.fromEntries);
+  }
+
+  /// Combine plusieurs flux de listes : à chaque émission, la concaténation des
+  /// dernières valeurs connues. Une erreur sur un flux (flotte supprimée, droit
+  /// retiré) n'empêche pas les autres de s'afficher : ce flux compte pour vide.
+  @visibleForTesting
+  static Stream<List<T>> mergeLatest<T>(List<Stream<List<T>>> streams) {
+    if (streams.isEmpty) return Stream.value(<T>[]);
+    late StreamController<List<T>> controller;
+    final latest = List<List<T>?>.filled(streams.length, null);
+    final subs = <StreamSubscription<List<T>>>[];
+
+    void emit() {
+      // On attend la première valeur de chaque flux pour éviter un affichage partiel.
+      if (latest.any((l) => l == null)) return;
+      controller.add([for (final l in latest) ...l!]);
+    }
+
+    controller = StreamController<List<T>>(
+      onListen: () {
+        for (var i = 0; i < streams.length; i++) {
+          subs.add(streams[i].listen(
+            (value) {
+              latest[i] = value;
+              emit();
+            },
+            onError: (Object _) {
+              latest[i] = <T>[];
+              emit();
+            },
+          ));
+        }
+      },
+      onCancel: () async {
+        for (final s in subs) {
+          await s.cancel();
+        }
+        await controller.close();
+      },
+    );
+    return controller.stream;
   }
 
   /// Points d'une balise entre [from] et [to] : un document par jour UTC
@@ -59,13 +138,21 @@ class GpsRepository {
       day = day.add(const Duration(days: 1));
     }
 
+    // Un jour illisible (document absent refusé par des règles strictes, flotte
+    // changée) ne doit pas empêcher d'afficher les autres jours.
     final snaps = await Future.wait(
-      days.map((d) => _db.collection(tracksCollection).doc('${carId}_$d').get()),
+      days.map((d) async {
+        try {
+          return await _db.collection(tracksCollection).doc('${carId}_$d').get();
+        } on FirebaseException {
+          return null;
+        }
+      }),
     );
 
     final points = <GpsTrackPoint>[];
     for (final snap in snaps) {
-      final raw = snap.data()?['points'];
+      final raw = snap?.data()?['points'];
       if (raw is! List) continue;
       for (final p in raw) {
         if (p is! Map) continue;
@@ -76,26 +163,40 @@ class GpsRepository {
     return GpsTrack(points);
   }
 
-  /// Pesées et pleins carburant d'un camion sur la période (requêtes sur `truckId`
-  /// seul, filtrées par date côté client : pas d'index composite nécessaire).
+  /// Pesées et pleins carburant d'un camion sur la période (requêtes sur `truckId`,
+  /// filtrées par date côté client : pas d'index composite nécessaire).
+  ///
+  /// [fleetId] : pour un superviseur flotte, la règle `fuel_requests` porte sur
+  /// `fleetId` ; la requête doit donc le contraindre aussi, sinon elle est refusée.
+  /// Une source illisible donne une liste vide plutôt qu'une erreur.
   Future<({List<WeighingRecordModel> weighings, List<FuelRequestModel> fuel})> getTruckEvents(
     String truckId,
     DateTime from,
-    DateTime to,
-  ) async {
+    DateTime to, {
+    String? fleetId,
+  }) async {
     bool inRange(DateTime? t) => t != null && !t.isBefore(from) && !t.isAfter(to);
 
+    Future<List<QueryDocumentSnapshot<Map<String, dynamic>>>> safe(Query<Map<String, dynamic>> q) async {
+      try {
+        return (await q.get()).docs;
+      } on FirebaseException {
+        return const [];
+      }
+    }
+
+    var fuelQuery = _db.collection('fuel_requests').where('truckId', isEqualTo: truckId);
+    if (fleetId != null) fuelQuery = fuelQuery.where('fleetId', isEqualTo: fleetId);
+
     final results = await Future.wait([
-      _db.collection('weighings').where('truckId', isEqualTo: truckId).get(),
-      _db.collection('fuel_requests').where('truckId', isEqualTo: truckId).get(),
+      safe(_db.collection('weighings').where('truckId', isEqualTo: truckId)),
+      safe(fuelQuery),
     ]);
     final weighings = results[0]
-        .docs
         .map((d) => WeighingRecordModel.fromMap(d.data(), d.id))
         .where((w) => inRange(w.createdAt))
         .toList();
     final fuel = results[1]
-        .docs
         .map((d) => FuelRequestModel.fromMap(d.data(), d.id))
         .where((f) => f.fulfilledLiters != null && inRange(f.fulfilledAt))
         .toList();
