@@ -194,3 +194,32 @@ export interface WhatsGpsAlarm {
   isNew?: boolean;
   isRead?: number | boolean;
 }
+
+/**
+ * `carFence/getByUserId.do` → data[] (`CarFence`, section « Device Fence » de la doc).
+ * Non documentés : format de `points` (séparateurs, ordre lat/lon), unité de `radius`
+ * (mètres supposés) et centre d'un cercle (1er point supposé) — vérifiés par le probe.
+ */
+export interface WhatsGpsFence {
+  carFenceId?: string | number;
+  name?: string;
+  /** 0 cercle, 1 polygone, 2 zone administrative */
+  type?: number;
+  radius?: number;
+  /** points dans le système de `mapType` */
+  points?: string;
+  /** points d'origine en WGS-84 */
+  sourcePoints?: string;
+  /** alarme d'entrée / de sortie activée dans le portail */
+  inSwitch?: boolean;
+  outSwitch?: boolean;
+  /** 1 activée, 0 désactivée */
+  isEnable?: number;
+  fenceLimitSpeed?: number;
+  openFenceSpeedLimit?: number;
+  carNum?: number;
+  associatedCarIds?: (string | number)[];
+  areaName?: string;
+  remark?: string;
+  createTime?: string;
+}

@@ -13,12 +13,17 @@ import 'package:fleet_manager/features/gps/domain/models/gps_alert_model.dart';
 import 'package:fleet_manager/features/gps/domain/models/gps_device_model.dart';
 import 'package:fleet_manager/features/gps/domain/models/gps_track_model.dart';
 import 'package:fleet_manager/features/gps/domain/models/gps_vehicle_status.dart';
+import 'package:fleet_manager/features/gps/domain/models/gps_zone_model.dart';
+import 'package:fleet_manager/features/fleet/presentation/providers/fleet_providers.dart';
+import 'package:latlong2/latlong.dart';
 import 'package:fleet_manager/features/gps/presentation/providers/gps_providers.dart';
 import 'package:fleet_manager/features/gps/presentation/screens/gps_playback_screen.dart';
 import 'package:fleet_manager/features/gps/presentation/screens/gps_tracking_screen.dart';
 import 'package:fleet_manager/features/gps/presentation/widgets/gps_alerts_view.dart';
 import 'package:fleet_manager/features/gps/presentation/widgets/gps_vehicle_list.dart';
 import 'package:fleet_manager/features/gps/presentation/widgets/gps_vehicle_panel.dart';
+import 'package:fleet_manager/features/gps/presentation/screens/gps_zone_editor_screen.dart';
+import 'package:fleet_manager/features/gps/presentation/widgets/gps_zones_view.dart';
 
 /// Tests de fumée de l'interface GPS avec des données fictives (positions autour
 /// de Boké) : rendu sans erreur de mise en page en mobile, tablette et desktop.
@@ -54,9 +59,59 @@ List<GpsDeviceModel> _devices() {
         todayKm: 12.5 + i,
         totalKm: 2400.0 + i * 10,
         updatedAt: _now.subtract(const Duration(seconds: 30)),
+        zoneIds: i < 3 ? const ['z_mine'] : const [],
+        zoneSince: i < 3 ? {'z_mine': _now.subtract(Duration(minutes: 25 + i * 10))} : const {},
       ),
   ];
 }
+
+List<GpsZoneModel> _zones() => const [
+      GpsZoneModel(
+        id: 'z_mine',
+        name: 'Mine de Sangarédi',
+        type: GpsZoneType.mine,
+        shape: GpsZoneShape.circle,
+        center: LatLng(10.785, -14.245),
+        radiusM: 800,
+        alertOnExit: true,
+      ),
+      GpsZoneModel(
+        id: 'z_port',
+        name: 'Port de Kamsar',
+        type: GpsZoneType.port,
+        shape: GpsZoneShape.polygon,
+        points: [LatLng(10.83, -14.2), LatLng(10.83, -14.18), LatLng(10.85, -14.18), LatLng(10.85, -14.2)],
+      ),
+      GpsZoneModel(
+        id: 'wg_206628',
+        name: 'TRANSPORT TBA',
+        type: GpsZoneType.authorized,
+        shape: GpsZoneShape.polygon,
+        source: 'whatsgps',
+        whatsGpsOutAlarm: true,
+        points: [LatLng(10.7, -14.3), LatLng(10.7, -14.1), LatLng(10.9, -14.1)],
+      ),
+    ];
+
+List<GpsZoneVisitModel> _visits() => [
+      GpsZoneVisitModel(
+        id: 'v1',
+        zoneId: 'z_mine',
+        carId: '2030823353924714501',
+        immatriculation: 'BL-3101-02',
+        enterTime: _now.subtract(const Duration(hours: 3)),
+        exitTime: _now.subtract(const Duration(hours: 2, minutes: 20)),
+        durationMin: 40,
+      ),
+      GpsZoneVisitModel(
+        id: 'v2',
+        zoneId: 'z_mine',
+        carId: '2030823353924714500',
+        immatriculation: 'BL-3100-02',
+        enterTime: _now.subtract(const Duration(minutes: 25)),
+        open: true,
+      ),
+    ];
 
 List<GpsAlertModel> _alerts() => [
       GpsAlertModel(
@@ -114,6 +169,10 @@ Widget _app(Widget child) {
       gpsDriverByTruckProvider.overrideWithValue({'truck1': 'Mamadou Diallo'}),
       gpsCanLinkTrucksProvider.overrideWithValue(true),
       gpsMapTilesEnabledProvider.overrideWithValue(false),
+      gpsZonesProvider.overrideWithValue(AsyncValue.data(_zones())),
+      gpsCanManageZonesProvider.overrideWithValue(true),
+      gpsZoneVisitsProvider.overrideWith((ref, zoneId) => Stream.value(_visits())),
+      allFleetsProvider.overrideWith((ref) => Stream.value(const [])),
       gpsTrackProvider.overrideWith((ref, query) async => _track()),
       gpsTruckEventsProvider.overrideWith(
         (ref, query) async => (weighings: <WeighingRecordModel>[], fuel: <FuelRequestModel>[]),
@@ -208,6 +267,117 @@ void main() {
         expect(tester.takeException(), isNull);
       });
     }
+  });
+
+  group('Zones', () {
+    for (final (name, size) in [
+      ('mobile', const Size(360, 740)),
+      ('tablette', const Size(900, 1100)),
+      ('desktop', const Size(1440, 900)),
+    ]) {
+      testWidgets('liste et détail — $name', (tester) async {
+        await _setSize(tester, size);
+        await _pumpApp(tester, const GpsTrackingScreen());
+        await tester.ensureVisible(find.text('Zones'));
+        await tester.pump();
+        await tester.tap(find.text('Zones'));
+        for (var i = 0; i < 6; i++) {
+          await tester.pump(const Duration(milliseconds: 100));
+        }
+        expect(find.byType(GpsZonesView), findsOneWidget);
+        final tile = find.descendant(of: find.byType(ListView), matching: find.text('Mine de Sangarédi'));
+        expect(tile, findsWidgets);
+        expect(find.text('TRANSPORT TBA'), findsWidgets);
+
+        await tester.tap(tile.first);
+        for (var i = 0; i < 6; i++) {
+          await tester.pump(const Duration(milliseconds: 100));
+        }
+        expect(find.byType(GpsZoneDetailPanel), findsOneWidget);
+        expect(find.text('Camions présents'), findsOneWidget);
+        expect(find.text('3'), findsWidgets); // 3 camions dans la zone
+        expect(find.text('40 min'), findsWidgets); // durée moyenne
+        expect(tester.takeException(), isNull);
+      });
+    }
+
+    for (final (name, size) in [
+      ('mobile', const Size(360, 740)),
+      ('desktop', const Size(1440, 900)),
+    ]) {
+      testWidgets('éditeur — $name', (tester) async {
+        await _setSize(tester, size);
+        await _pumpApp(tester, const GpsZoneEditorScreen());
+        expect(find.text('Nouvelle zone'), findsOneWidget);
+
+        // Enregistrer sans nom : refusé
+        await tester.tap(find.text('Enregistrer'));
+        await tester.pump(const Duration(milliseconds: 300));
+        expect(find.text('Donnez un nom à la zone'), findsOneWidget);
+
+        // Type « Zone interdite » : alerte d'entrée activée par défaut
+        await tester.tap(find.byType(DropdownButtonFormField<GpsZoneType>));
+        await tester.pump(const Duration(milliseconds: 300));
+        await tester.tap(find.text('Zone interdite').last);
+        await tester.pump(const Duration(milliseconds: 300));
+        final enterSwitch = tester.widget<SwitchListTile>(
+          find.widgetWithText(SwitchListTile, "Alerte à l'entrée d'un camion"),
+        );
+        expect(enterSwitch.value, isTrue);
+
+        // Nom saisi mais aucun centre placé : refusé
+        await tester.enterText(find.widgetWithText(TextField, 'Nom de la zone'), 'Village');
+        await tester.tap(find.text('Enregistrer'));
+        for (var i = 0; i < 8; i++) {
+          await tester.pump(const Duration(milliseconds: 150)); // le message précédent se retire
+        }
+        expect(find.text('Touchez la carte pour placer le centre du cercle'), findsWidgets);
+        expect(tester.takeException(), isNull);
+      });
+    }
+  });
+
+  group('GpsZoneModel', () {
+    test('cercle : appartenance et surface', () {
+      final z = _zones()[0];
+      expect(z.contains(const LatLng(10.785, -14.245)), isTrue);
+      expect(z.contains(const LatLng(10.8, -14.245)), isFalse); // ~1,7 km
+      expect(z.areaHa, closeTo(201, 1)); // π × 800² m²
+    });
+
+    test('polygone : appartenance, ancrage et lecture Firestore', () {
+      final z = GpsZoneModel.fromJson({
+        'name': 'Port',
+        'type': 'port',
+        'shape': 'polygon',
+        'points': [
+          {'lat': 10.83, 'lon': -14.2},
+          {'lat': 10.83, 'lng': -14.18},
+          {'lat': 10.85, 'lon': -14.18},
+          {'lat': 10.85, 'lon': -14.2},
+        ],
+        'source': 'whatsgps',
+      }, id: 'wg_1');
+      expect(z.type, GpsZoneType.port);
+      expect(z.points.length, 4);
+      expect(z.isFromWhatsGps, isTrue);
+      expect(z.contains(const LatLng(10.84, -14.19)), isTrue);
+      expect(z.contains(const LatLng(10.86, -14.19)), isFalse);
+      expect(z.anchor!.latitude, closeTo(10.84, 1e-9));
+      expect(z.toJson()['points'], hasLength(4));
+    });
+
+    test('zone sans tracé (zone administrative WhatsGPS)', () {
+      final z = GpsZoneModel.fromJson({'name': 'Boké', 'shape': null, 'source': 'whatsgps'}, id: 'wg_2');
+      expect(z.hasGeometry, isFalse);
+      expect(z.contains(const LatLng(10.9, -14.3)), isFalse);
+    });
+
+    test('alertes par défaut selon le type', () {
+      expect(GpsZoneType.forbidden.defaultAlertOnEnter, isTrue);
+      expect(GpsZoneType.authorized.defaultAlertOnExit, isTrue);
+      expect(GpsZoneType.mine.defaultAlertOnEnter || GpsZoneType.mine.defaultAlertOnExit, isFalse);
+    });
   });
 
   group('GpsPlaybackScreen', () {

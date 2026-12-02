@@ -12,6 +12,7 @@ import '../../domain/models/gps_alert_model.dart';
 import '../../domain/models/gps_device_model.dart';
 import '../../domain/models/gps_track_model.dart';
 import '../../domain/models/gps_vehicle_status.dart';
+import '../../domain/models/gps_zone_model.dart';
 
 // =============== REPOSITORY ===============
 
@@ -150,4 +151,63 @@ final gpsAlertsProvider = Provider<AsyncValue<List<GpsAlertModel>>>((ref) {
 final gpsUnreadAlertsCountProvider = Provider<int>((ref) {
   final alerts = ref.watch(gpsAlertsProvider).valueOrNull ?? const [];
   return alerts.where((a) => !a.isRead).length;
+});
+
+// =============== ZONES (G.8) ===============
+
+/// Gestion des zones (création, modification) : mêmes rôles que la règle `gps_zones`.
+final gpsCanManageZonesProvider = Provider<bool>((ref) {
+  final role = ref.watch(authControllerProvider).valueOrNull?.userRole;
+  return role == UserRole.direction ||
+      role == UserRole.superviseurGeneral ||
+      role == UserRole.responsableOperations;
+});
+
+final _gpsZonesStreamProvider = StreamProvider<List<GpsZoneModel>>((ref) {
+  return ref.watch(gpsRepositoryProvider).watchZones();
+});
+
+/// Zones actives visibles : un superviseur flotte ne voit que celles qui
+/// concernent ses flottes (ou tous les camions).
+final gpsZonesProvider = Provider<AsyncValue<List<GpsZoneModel>>>((ref) {
+  final scope = ref.watch(gpsFleetScopeProvider).valueOrNull;
+  return ref.watch(_gpsZonesStreamProvider).whenData((zones) {
+    if (scope == null) return zones;
+    return zones.where((z) => z.fleetIds.isEmpty || z.fleetIds.any(scope.contains)).toList();
+  });
+});
+
+final gpsZoneByIdProvider = Provider.family<GpsZoneModel?, String>((ref, id) {
+  final zones = ref.watch(gpsZonesProvider).valueOrNull ?? const [];
+  for (final z in zones) {
+    if (z.id == id) return z;
+  }
+  return null;
+});
+
+/// Affichage des zones sur les cartes (Suivi, Lecture).
+final gpsShowZonesProvider = StateProvider<bool>((ref) => true);
+
+/// Camions actuellement dans une zone (d'après la dernière synchronisation).
+final gpsDevicesInZoneProvider = Provider.family<List<GpsDeviceModel>, String>((ref, zoneId) {
+  final devices = ref.watch(gpsDevicesProvider).valueOrNull ?? const [];
+  return devices.where((d) => d.zoneIds.contains(zoneId)).toList();
+});
+
+/// Nombre de camions présents, par zone.
+final gpsZoneOccupancyProvider = Provider<Map<String, int>>((ref) {
+  final devices = ref.watch(gpsDevicesProvider).valueOrNull ?? const [];
+  final counts = <String, int>{};
+  for (final d in devices) {
+    for (final id in d.zoneIds) {
+      counts[id] = (counts[id] ?? 0) + 1;
+    }
+  }
+  return counts;
+});
+
+/// Derniers passages dans une zone, selon le périmètre de l'utilisateur.
+final gpsZoneVisitsProvider = StreamProvider.autoDispose.family<List<GpsZoneVisitModel>, String>((ref, zoneId) {
+  final repo = ref.watch(gpsRepositoryProvider);
+  return _scoped(ref.watch(gpsFleetScopeProvider), (fleetIds) => repo.watchZoneVisits(zoneId, fleetIds: fleetIds));
 });

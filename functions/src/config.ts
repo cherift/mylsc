@@ -47,4 +47,6 @@ export const COL = {
   daily: "gps_daily",
   alerts: "gps_alerts",
   config: "gps_config",
+  zones: "gps_zones",
+  zoneVisits: "gps_zone_visits",
 } as const;

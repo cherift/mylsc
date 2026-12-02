@@ -9,6 +9,7 @@ import '../../../weighing/domain/models/weighing_record_model.dart';
 import '../../domain/models/gps_alert_model.dart';
 import '../../domain/models/gps_device_model.dart';
 import '../../domain/models/gps_track_model.dart';
+import '../../domain/models/gps_zone_model.dart';
 
 /// Accès aux données GPS.
 ///
@@ -26,6 +27,8 @@ class GpsRepository {
   static const devicesCollection = 'gps_devices';
   static const tracksCollection = 'gps_tracks';
   static const alertsCollection = 'gps_alerts';
+  static const zonesCollection = 'gps_zones';
+  static const zoneVisitsCollection = 'gps_zone_visits';
 
   /// Dernier état des balises (≈ 70 documents, mis à jour chaque minute).
   ///
@@ -201,6 +204,89 @@ class GpsRepository {
         .where((f) => f.fulfilledLiters != null && inRange(f.fulfilledAt))
         .toList();
     return (weighings: weighings, fuel: fuel);
+  }
+
+  // ─── Zones (G.8) ───────────────────────────────────────────────────────────
+
+  /// Zones actives (My LSC et WhatsGPS), quelques dizaines de documents.
+  Stream<List<GpsZoneModel>> watchZones() {
+    return _db
+        .collection(zonesCollection)
+        .where('isActive', isEqualTo: true)
+        .snapshots()
+        .map((snap) => snap.docs.map((d) => GpsZoneModel.fromJson(d.data(), id: d.id)).toList()
+          ..sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase())));
+  }
+
+  /// Crée une zone dessinée dans l'app. Les entrées/sorties sont calculées par
+  /// `syncGpsPositions` (prise en compte en 2 minutes au plus).
+  Future<String> createZone(GpsZoneModel zone, {required String userId, required String userName}) async {
+    final ref = await _db.collection(zonesCollection).add({
+      ...zone.toJson(),
+      'source': 'mylsc',
+      'isActive': true,
+      'createdBy': userId,
+      'createdByName': userName,
+      'createdAt': FieldValue.serverTimestamp(),
+      'updatedAt': FieldValue.serverTimestamp(),
+      'updatedBy': userId,
+    });
+    return ref.id;
+  }
+
+  /// Met à jour une zone. Pour une zone WhatsGPS, seuls le type, les alertes et
+  /// les flottes sont modifiables (la géométrie vient du portail).
+  Future<void> updateZone(GpsZoneModel zone, {required String userId}) {
+    final data = zone.isFromWhatsGps
+        ? {
+            'type': zone.type.value,
+            'alertOnEnter': zone.alertOnEnter,
+            'alertOnExit': zone.alertOnExit,
+            'fleetIds': zone.fleetIds,
+          }
+        : zone.toJson();
+    return _db.collection(zonesCollection).doc(zone.id).update({
+      ...data,
+      'updatedAt': FieldValue.serverTimestamp(),
+      'updatedBy': userId,
+    });
+  }
+
+  /// Supprime une zone My LSC (désactivation : ses passages restent consultables).
+  Future<void> deactivateZone(String zoneId, {required String userId}) {
+    return _db.collection(zonesCollection).doc(zoneId).update({
+      'isActive': false,
+      'updatedAt': FieldValue.serverTimestamp(),
+      'updatedBy': userId,
+    });
+  }
+
+  /// Derniers passages dans une zone. Superviseur flotte : une requête par flotte
+  /// (index `gps_zone_visits` zoneId ↑ fleetId ↑ enterTime ↓).
+  Stream<List<GpsZoneVisitModel>> watchZoneVisits(String zoneId, {Set<String>? fleetIds, int limit = 100}) {
+    List<GpsZoneVisitModel> parse(QuerySnapshot<Map<String, dynamic>> snap) =>
+        snap.docs.map((d) => GpsZoneVisitModel.fromJson(d.data(), id: d.id)).toList();
+
+    final base = _db.collection(zoneVisitsCollection).where('zoneId', isEqualTo: zoneId);
+    if (fleetIds == null) {
+      return base.orderBy('enterTime', descending: true).limit(limit).snapshots().map(parse);
+    }
+    return mergeLatest([
+      for (final id in fleetIds)
+        base
+            .where('fleetId', isEqualTo: id)
+            .orderBy('enterTime', descending: true)
+            .limit(limit)
+            .snapshots()
+            .map(parse),
+    ]).map((visits) => visits..sort((a, b) => b.enterTime.compareTo(a.enterTime)));
+  }
+
+  /// Importe tout de suite les zones du portail WhatsGPS (1 appel du quota).
+  /// Renvoie false si un import a eu lieu il y a moins de 2 minutes.
+  Future<bool> refreshWhatsGpsZones() async {
+    final result = await _functions.httpsCallable('refreshGpsZones').call<Map<String, dynamic>>();
+    return result.data['skipped'] != true;
   }
 
   /// Marque des alertes comme lues (contrôle du rôle et de la flotte côté serveur).

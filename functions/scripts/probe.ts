@@ -4,7 +4,7 @@
  *   cd functions
  *   WHATSGPS_USER='…' WHATSGPS_PASSWORD='…' WHATSGPS_OPENAPI_KEY='…' WHATSGPS_OPENAPI_SECRET='…' npm run probe
  *
- * Consomme environ 8 appels du quota (5 000/jour). Login limité à 1/min : ne pas
+ * Consomme environ 9 appels du quota (5 000/jour). Login limité à 1/min : ne pas
  * relancer plus d'une fois par minute. N'affiche jamais le jeton, le mot de passe
  * ni les clés.
  */
@@ -13,6 +13,7 @@ import { WhatsGpsClient, formatUtc } from "../src/whatsgps/client";
 import { deviceKeys } from "../src/gps/matching";
 import { computeStatus, parseExData, voltageFromExData } from "../src/gps/status";
 import { parseAlarmTime } from "../src/gps/sync_alarms";
+import { fenceGeometry } from "../src/gps/sync_zones";
 
 const env = (k: string) => process.env[k] ?? "";
 const calls: string[] = [];
@@ -120,6 +121,21 @@ async function main() {
       alarmTimeParsed: t && new Date(t).toISOString(),
       carId: a.carId, machineName: a.machineName, speed: a.speed, remark: a.remark, fenceName: a.fenceName,
       lat: a.lat, lon: a.lon,
+    });
+  }
+
+  console.log("\n== Zones du portail (carFence/getByUserId.do)");
+  const fences = await client.getFences();
+  console.log("reçues :", fences.length);
+  if (fences[0]) console.log("champs reçus :", Object.keys(fences[0]).sort().join(", "));
+  const ref = cars.find((c) => c.carStatus?.lat)?.carStatus;
+  for (const f of fences.slice(0, 5)) {
+    const g = fenceGeometry(f, ref?.lat && ref.lon ? { lat: ref.lat, lon: ref.lon } : undefined);
+    console.log({
+      carFenceId: f.carFenceId, name: f.name, type: f.type, radius: f.radius,
+      points: f.points?.slice(0, 120), sourcePoints: f.sourcePoints?.slice(0, 120),
+      inSwitch: f.inSwitch, outSwitch: f.outSwitch, isEnable: f.isEnable, carNum: f.carNum,
+      interpreted: { shape: g.shape, center: g.center, radiusM: g.radiusM, points: g.points.length, first: g.points[0] },
     });
   }
 

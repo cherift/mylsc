@@ -6,7 +6,7 @@ import { COL } from "../config";
  * Même correspondance que `canonicalize()` dans firestore.rules : en production,
  * `users/{uid}.role` contient soit l'identifiant de l'enum, soit le libellé affiché.
  */
-const ROLE_ALIASES: Record<string, string> = {
+export const ROLE_ALIASES: Record<string, string> = {
   "Superviseur Flotte": "superviseurFlotte",
   "Superviseur Général": "superviseurGeneral",
   "Responsable Opérations": "responsableOperations",

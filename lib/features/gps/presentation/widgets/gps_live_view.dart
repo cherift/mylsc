@@ -19,6 +19,7 @@ import 'gps_status_bar.dart';
 import 'gps_truck_marker.dart';
 import 'gps_vehicle_list.dart';
 import 'gps_vehicle_panel.dart';
+import 'gps_zone_layers.dart';
 
 /// Suivi en temps réel : compteurs, liste groupée, carte et fiche du camion.
 /// Desktop/tablette : liste à gauche, carte au centre, fiche à droite.
@@ -313,6 +314,8 @@ class _GpsLiveViewState extends ConsumerState<GpsLiveView> {
       ),
       children: [
         if (ref.watch(gpsMapTilesEnabledProvider)) ...gpsTileLayers(_style),
+        if (ref.watch(gpsShowZonesProvider))
+          ...gpsZoneLayers(ref.watch(gpsZonesProvider).valueOrNull ?? const [], showLabels: _showLabels),
         MarkerLayer(
           markers: [
             for (final d in positioned)
@@ -342,6 +345,13 @@ class _GpsLiveViewState extends ConsumerState<GpsLiveView> {
           tooltip: l10n.translate('gps.toggleLabels'),
           active: _showLabels,
           onPressed: () => setState(() => _showLabels = !_showLabels),
+        ),
+        const SizedBox(height: 8),
+        GpsMapButton(
+          icon: Iconsax.location_tick,
+          tooltip: l10n.translate('gps.zones.toggle'),
+          active: ref.watch(gpsShowZonesProvider),
+          onPressed: () => ref.read(gpsShowZonesProvider.notifier).state = !ref.read(gpsShowZonesProvider),
         ),
         const SizedBox(height: 8),
         GpsMapButton(

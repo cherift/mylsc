@@ -626,6 +626,38 @@ service cloud.firestore {
       allow write: if false;
     }
 
+    // Zones géographiques (G.8). Lecture : tous les profils GPS (une zone n'est
+    // pas sensible et le superviseur doit voir celles de ses flottes). Écriture :
+    // zones dessinées dans l'app ; pour une zone importée de WhatsGPS, seuls le
+    // type, les alertes et les flottes sont modifiables (le tracé vient du portail).
+    function canManageGpsZones() {
+      return isTopFleetManager() || hasRole('responsableOperations');
+    }
+
+    match /gps_zones/{zoneId} {
+      allow read: if canManageGpsZones() || hasRole('superviseurFlotte');
+      allow create: if canManageGpsZones() &&
+        request.resource.data.source == 'mylsc' &&
+        request.resource.data.isActive == true &&
+        request.resource.data.name is string && request.resource.data.name.size() > 0 &&
+        request.resource.data.type in ['mine', 'stockage', 'port', 'authorized', 'forbidden', 'other'] &&
+        request.resource.data.shape in ['circle', 'polygon'] &&
+        request.resource.data.createdBy == uid();
+      allow update: if canManageGpsZones() &&
+        request.resource.data.type in ['mine', 'stockage', 'port', 'authorized', 'forbidden', 'other'] &&
+        (resource.data.source == 'whatsgps'
+          ? onlyFieldsChanged(['type', 'alertOnEnter', 'alertOnExit', 'fleetIds', 'updatedAt', 'updatedBy'])
+          : fieldUnchanged('source') && fieldUnchanged('createdBy') &&
+            request.resource.data.shape in ['circle', 'polygon']);
+      allow delete: if false; // désactivation (isActive = false) : les passages restent lisibles
+    }
+
+    // Passages dans les zones : écrits par syncGpsPositions
+    match /gps_zone_visits/{visitId} {
+      allow read: if canReadGps(resource.data.fleetId);
+      allow write: if false;
+    }
+
     // État des synchronisations : réservé aux Cloud Functions
     match /gps_config/{docId} {
       allow read: if isDirection();

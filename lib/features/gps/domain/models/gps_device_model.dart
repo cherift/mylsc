@@ -35,6 +35,8 @@ class GpsDeviceModel {
     this.todayKm,
     this.totalKm,
     this.updatedAt,
+    this.zoneIds = const [],
+    this.zoneSince = const {},
   });
 
   factory GpsDeviceModel.fromJson(Map<String, dynamic> json, {String? id}) {
@@ -66,6 +68,12 @@ class GpsDeviceModel {
       todayKm: (json['todayKm'] as num?)?.toDouble(),
       totalKm: (json['totalKm'] as num?)?.toDouble(),
       updatedAt: _date(json['updatedAt']),
+      zoneIds: (json['zoneIds'] as List?)?.whereType<String>().toList() ?? const [],
+      zoneSince: {
+        for (final v in (json['zoneVisits'] as List?) ?? const [])
+          if (v is Map && v['zoneId'] is String && _date(v['since']) != null)
+            v['zoneId'] as String: _date(v['since'])!,
+      },
     );
   }
 
@@ -109,6 +117,12 @@ class GpsDeviceModel {
   final double? todayKm;
   final double? totalKm;
   final DateTime? updatedAt;
+
+  /// Zones (`gps_zones`) dans lesquelles se trouve le camion (G.8).
+  final List<String> zoneIds;
+
+  /// Heure d'entrée dans chaque zone, par identifiant de zone.
+  final Map<String, DateTime> zoneSince;
 
   bool get hasPosition => lat != null && lon != null;
   LatLng? get position => hasPosition ? LatLng(lat!, lon!) : null;
@@ -162,6 +176,7 @@ class GpsDeviceModel {
         'voltage': voltage,
         'todayKm': todayKm,
         'totalKm': totalKm,
+        'zoneIds': zoneIds,
       };
 
   GpsDeviceModel copyWith({
@@ -201,6 +216,8 @@ class GpsDeviceModel {
       todayKm: todayKm,
       totalKm: totalKm,
       updatedAt: updatedAt,
+      zoneIds: zoneIds,
+      zoneSince: zoneSince,
     );
   }
 }

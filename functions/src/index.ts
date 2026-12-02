@@ -8,7 +8,7 @@
  *   firebase functions:secrets:set WHATSGPS_OPENAPI_SECRET
  *
  * Budget OpenAPI (5 000 appels/jour, 1/s) : positions 1 440 +
- * inventaire 48 + alarmes 288 + kilométrage nocturne ≈ 110 → ≈ 1 890/jour, le reste pour l'historique.
+ * inventaire 48 + alarmes 288 + kilométrage nocturne ≈ 110 + zones 4 → ≈ 1 890/jour, le reste pour l'historique.
  */
 
 import { initializeApp } from "firebase-admin/app";
@@ -21,6 +21,8 @@ import { syncAlarmsOnce } from "./gps/sync_alarms";
 import { runTracked } from "./gps/sync_health";
 import { syncMileageOnce } from "./gps/sync_mileage";
 import { syncPositionsOnce } from "./gps/sync_positions";
+import { refreshGpsZones as refreshGpsZonesHandler } from "./gps/refresh_zones";
+import { syncZonesOnce } from "./gps/sync_zones";
 
 initializeApp();
 setGlobalOptions({ region: REGION });
@@ -47,3 +49,12 @@ export const syncGpsMileage = onSchedule(
 
 /** Marque des alertes GPS comme lues (contrôle du rôle et de la flotte). */
 export const markGpsAlertsRead = onCall({ maxInstances: 5 }, markGpsAlertsReadHandler);
+
+/** Zones du portail WhatsGPS → gps_zones (lecture seule), toutes les 6 heures. */
+export const syncGpsZones = onSchedule(
+  { ...scheduled, schedule: "0 */6 * * *", timeoutSeconds: 60 },
+  () => runTracked("zones", syncZonesOnce),
+);
+
+/** Import immédiat des zones WhatsGPS (bouton « Actualiser » de l'écran Zones). */
+export const refreshGpsZones = onCall({ maxInstances: 1, secrets: WHATSGPS_SECRETS, timeoutSeconds: 60 }, refreshGpsZonesHandler);

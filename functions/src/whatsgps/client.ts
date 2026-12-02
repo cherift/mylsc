@@ -20,6 +20,7 @@ import {
   MonitorCarGroup,
   WhatsGpsAlarm,
   WhatsGpsEnvelope,
+  WhatsGpsFence,
   WhatsGpsLogin,
   WhatsGpsMileage,
   WhatsGpsMileageDay,
@@ -184,6 +185,12 @@ export class WhatsGpsClient {
     }
     const data = await this.request<WhatsGpsAlarm[]>("carAlarm/getAllByPage.do", query);
     return data ?? [];
+  }
+
+  /** Zones (géoclôtures) créées dans le portail (`carFence/getByUserId.do`, lecture seule). */
+  async getFences(): Promise<WhatsGpsFence[]> {
+    const data = await this.request<WhatsGpsFence[]>("carFence/getByUserId.do", { mapType: MAP_TYPE_WGS84 });
+    return Array.isArray(data) ? data : [];
   }
 
   // ---------------------------------------------------------------------------

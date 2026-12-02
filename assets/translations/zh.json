@@ -1295,7 +1295,8 @@
   "gps": {
     "tabs": {
       "live": "实时跟踪",
-      "alerts": "警报"
+      "alerts": "警报",
+      "zones": "区域"
     },
     "status": {
       "enMouvement": "行驶中",
@@ -1423,6 +1424,84 @@
     "located": "已定位",
     "loadError": "无法加载GPS数据",
     "noDataTitle": "GPS跟踪正在启用",
-    "noDataBody": "尚未收到任何位置。WhatsGPS 同步启用后，车辆位置将显示在此处。"
+    "noDataBody": "尚未收到任何位置。WhatsGPS 同步启用后，车辆位置将显示在此处。",
+    "zones": {
+      "toggle": "显示区域",
+      "currentZones": "当前所在区域",
+      "searchHint": "搜索区域",
+      "refreshWhatsGps": "导入 WhatsGPS 区域",
+      "newZone": "新建区域",
+      "refreshDone": "WhatsGPS 区域已导入",
+      "refreshSkipped": "区域已在 2 分钟内导入过",
+      "refreshError": "无法导入 WhatsGPS 区域：",
+      "whatsGpsFooter": "WhatsGPS 区域每 6 小时导入一次。其轮廓需在 WhatsGPS 平台修改；类型、警报和车队在此设置。",
+      "deleteTitle": "删除该区域？",
+      "deleteBody": "区域\"{name}\"将不再被跟踪。已记录的进出记录仍可查看。",
+      "delete": "删除",
+      "edit": "编辑",
+      "alertEnterShort": "进入警报",
+      "alertExitShort": "离开警报",
+      "noGeometry": "WhatsGPS 行政区域：无可用轮廓，不显示也不跟踪。",
+      "insideNow": "区域内车辆",
+      "visitsToday": "今日进出次数",
+      "avgDuration": "平均停留时间",
+      "allFleets": "所有车辆",
+      "someFleets": "{n} 个车队",
+      "vehiclesInside": "区域内的车辆",
+      "noVehicleInside": "区域内没有车辆",
+      "recentVisits": "最近进出记录",
+      "noVisit": "暂无进出记录",
+      "notFound": "未找到区域",
+      "withAlerts": "警报",
+      "stillInside": "进行中",
+      "emptyTitle": "暂无区域",
+      "emptyBody": "绘制作业点（矿区、堆场、港口）以及允许或禁止区域：My LSC 会记录每辆卡车的进出并计算停留时间。",
+      "type": {
+        "mine": "矿区",
+        "stockage": "堆场",
+        "port": "港口",
+        "authorized": "允许区域",
+        "forbidden": "禁止区域",
+        "other": "其他"
+      },
+      "typeHint": {
+        "mine": "装货点：矿区等待及装货时间。",
+        "stockage": "堆场：卸货（矿区一侧）或装货（港口一侧）。",
+        "port": "港口卸货点。",
+        "authorized": "允许行驶范围：驶出将触发严重警报。",
+        "forbidden": "禁止进入地点：驶入将触发严重警报。",
+        "other": "跟踪区域（车库、营地、检查站等）。"
+      },
+      "shape": {
+        "circle": "圆形",
+        "polygon": "多边形"
+      },
+      "editor": {
+        "newTitle": "新建区域",
+        "editTitle": "编辑区域",
+        "save": "保存",
+        "saved": "区域已保存",
+        "saveError": "无法保存：",
+        "nameRequired": "请为区域命名",
+        "centerRequired": "点击地图放置圆心",
+        "pointsRequired": "请在地图上至少放置 3 个点",
+        "whatsGpsGeometry": "轮廓从 WhatsGPS 导入（只读）",
+        "circleHint": "点击地图放置圆心，然后调整半径",
+        "polygonHint": "点击地图添加顶点（已放置 {n} 个）",
+        "undo": "撤销上一个点",
+        "clear": "清除轮廓",
+        "whatsGpsNote": "该区域在 WhatsGPS 平台创建：名称和轮廓需在平台修改。此处可设置类型、My LSC 警报及相关车队。",
+        "whatsGpsAlarmsNote": "其进出警报已在 WhatsGPS 中启用并已出现在警报列表中，无需在此重复启用。",
+        "name": "区域名称",
+        "type": "类型",
+        "radius": "半径",
+        "alerts": "警报",
+        "alertOnEnter": "卡车进入时警报",
+        "alertOnExit": "卡车离开时警报",
+        "fleets": "适用车辆",
+        "fleetsHint": "可限定为部分车队，或保留\"所有车辆\"。",
+        "delayNote": "每次定位（每分钟）都会检测进出；修改在 2 分钟内生效。仅在离开边界 40 米以外才记为驶出。"
+      }
+    }
   }
 }

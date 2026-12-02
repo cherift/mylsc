@@ -1296,7 +1296,8 @@
   "gps": {
     "tabs": {
       "live": "Live tracking",
-      "alerts": "Alerts"
+      "alerts": "Alerts",
+      "zones": "Zones"
     },
     "status": {
       "enMouvement": "Moving",
@@ -1424,6 +1425,84 @@
     "located": "located",
     "loadError": "Could not load GPS data",
     "noDataTitle": "GPS tracking being activated",
-    "noDataBody": "No position received yet. Truck positions will appear here as soon as the WhatsGPS sync is active."
+    "noDataBody": "No position received yet. Truck positions will appear here as soon as the WhatsGPS sync is active.",
+    "zones": {
+      "toggle": "Show zones",
+      "currentZones": "Current zones",
+      "searchHint": "Search a zone",
+      "refreshWhatsGps": "Import WhatsGPS zones",
+      "newZone": "New zone",
+      "refreshDone": "WhatsGPS zones imported",
+      "refreshSkipped": "Zones were imported less than 2 minutes ago",
+      "refreshError": "Unable to import WhatsGPS zones:",
+      "whatsGpsFooter": "WhatsGPS zones are imported every 6 hours. Their outline is edited in the WhatsGPS portal; type, alerts and fleets are set here.",
+      "deleteTitle": "Delete this zone?",
+      "deleteBody": "Zone \"{name}\" will no longer be tracked. Recorded visits remain available.",
+      "delete": "Delete",
+      "edit": "Edit",
+      "alertEnterShort": "Entry alert",
+      "alertExitShort": "Exit alert",
+      "noGeometry": "WhatsGPS administrative area: no outline available, it is neither displayed nor tracked.",
+      "insideNow": "Trucks inside",
+      "visitsToday": "Visits today",
+      "avgDuration": "Average time on site",
+      "allFleets": "All trucks",
+      "someFleets": "{n} fleet(s)",
+      "vehiclesInside": "Trucks in the zone",
+      "noVehicleInside": "No truck in the zone",
+      "recentVisits": "Recent visits",
+      "noVisit": "No visit recorded",
+      "notFound": "Zone not found",
+      "withAlerts": "alerts",
+      "stillInside": "ongoing",
+      "emptyTitle": "No zone yet",
+      "emptyBody": "Draw your sites (mine, storage, port) and authorized or forbidden areas: My LSC records every truck entry and exit and computes the time spent on site.",
+      "type": {
+        "mine": "Mine",
+        "stockage": "Storage",
+        "port": "Port",
+        "authorized": "Authorized area",
+        "forbidden": "Forbidden area",
+        "other": "Other"
+      },
+      "typeHint": {
+        "mine": "Loading site: waiting and loading time at the mine.",
+        "stockage": "Storage site: unloading (mine side) or loading (port side).",
+        "port": "Unloading site at the port.",
+        "authorized": "Allowed driving area: leaving it raises a critical alert.",
+        "forbidden": "Forbidden place: entering it raises a critical alert.",
+        "other": "Tracked area (garage, camp, checkpoint…)."
+      },
+      "shape": {
+        "circle": "Circle",
+        "polygon": "Polygon"
+      },
+      "editor": {
+        "newTitle": "New zone",
+        "editTitle": "Edit zone",
+        "save": "Save",
+        "saved": "Zone saved",
+        "saveError": "Unable to save:",
+        "nameRequired": "Give the zone a name",
+        "centerRequired": "Tap the map to place the circle centre",
+        "pointsRequired": "Place at least 3 points on the map",
+        "whatsGpsGeometry": "Outline imported from WhatsGPS (read only)",
+        "circleHint": "Tap the map to place the centre, then set the radius",
+        "polygonHint": "Tap the map to add vertices ({n} placed)",
+        "undo": "Undo last point",
+        "clear": "Clear outline",
+        "whatsGpsNote": "Zone created in the WhatsGPS portal: its name and outline are edited there. Here you choose its type, My LSC alerts and the fleets concerned.",
+        "whatsGpsAlarmsNote": "Its entry/exit alarms are enabled in WhatsGPS and already appear in alerts: no need to enable them here as well.",
+        "name": "Zone name",
+        "type": "Type",
+        "radius": "Radius",
+        "alerts": "Alerts",
+        "alertOnEnter": "Alert when a truck enters",
+        "alertOnExit": "Alert when a truck leaves",
+        "fleets": "Trucks concerned",
+        "fleetsHint": "Restrict the zone to some fleets, or keep \"All trucks\".",
+        "delayNote": "Entries and exits are detected at every position (each minute); a change takes effect within 2 minutes. An exit only counts beyond 40 m from the edge."
+      }
+    }
   }
 }

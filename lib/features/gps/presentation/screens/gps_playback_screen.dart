@@ -17,6 +17,7 @@ import '../../domain/models/gps_vehicle_status.dart';
 import '../providers/gps_providers.dart';
 import '../widgets/gps_format.dart';
 import '../widgets/gps_map_layers.dart';
+import '../widgets/gps_zone_layers.dart';
 import '../widgets/gps_truck_marker.dart';
 
 /// Périodes prédéfinies de la Lecture (comme le portail WhatsGPS).
@@ -320,6 +321,8 @@ class _GpsPlaybackScreenState extends ConsumerState<GpsPlaybackScreen> {
           ),
           children: [
             if (ref.watch(gpsMapTilesEnabledProvider)) ...gpsTileLayers(_style),
+            if (ref.watch(gpsShowZonesProvider))
+              ...gpsZoneLayers(ref.watch(gpsZonesProvider).valueOrNull ?? const []),
             if (hasTrack)
               PolylineLayer(
                 polylines: [

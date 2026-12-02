@@ -170,6 +170,16 @@ class GpsVehiclePanel extends ConsumerWidget {
           children: [
             _InfoRow(Iconsax.driver, l10n.translate('gps.driver'), driver ?? l10n.translate('gps.noActiveShift')),
             _InfoRow(Iconsax.people, l10n.translate('gps.group'), device.groupName ?? '—'),
+            if (device.zoneIds.isNotEmpty)
+              _InfoRow(
+                Iconsax.location_tick,
+                l10n.translate('gps.zones.currentZones'),
+                [
+                  for (final id in device.zoneIds)
+                    '${ref.watch(gpsZoneByIdProvider(id))?.name ?? '—'}'
+                        '${device.zoneSince[id] == null ? '' : ' · ${GpsFormat.duration(DateTime.now().difference(device.zoneSince[id]!))}'}',
+                ].join('\n'),
+              ),
             _InfoRow(
               Iconsax.gps,
               l10n.translate('gps.lastFix'),

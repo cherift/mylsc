@@ -1337,7 +1337,8 @@
   "gps": {
     "tabs": {
       "live": "Suivi en direct",
-      "alerts": "Alertes"
+      "alerts": "Alertes",
+      "zones": "Zones"
     },
     "status": {
       "enMouvement": "En mouvement",
@@ -1465,6 +1466,84 @@
     "located": "localisés",
     "loadError": "Impossible de charger les données GPS",
     "noDataTitle": "Suivi GPS en cours d'activation",
-    "noDataBody": "Aucune position n'a encore été reçue. Les positions des camions apparaîtront ici dès que la synchronisation WhatsGPS sera active."
+    "noDataBody": "Aucune position n'a encore été reçue. Les positions des camions apparaîtront ici dès que la synchronisation WhatsGPS sera active.",
+    "zones": {
+      "toggle": "Afficher les zones",
+      "currentZones": "Zones actuelles",
+      "searchHint": "Rechercher une zone",
+      "refreshWhatsGps": "Importer les zones WhatsGPS",
+      "newZone": "Nouvelle zone",
+      "refreshDone": "Zones WhatsGPS importées",
+      "refreshSkipped": "Zones déjà importées il y a moins de 2 minutes",
+      "refreshError": "Import des zones WhatsGPS impossible :",
+      "whatsGpsFooter": "Les zones WhatsGPS sont importées toutes les 6 heures. Leur tracé se modifie dans le portail WhatsGPS ; type, alertes et flottes se règlent ici.",
+      "deleteTitle": "Supprimer la zone ?",
+      "deleteBody": "La zone « {name} » ne sera plus suivie. Les passages déjà enregistrés restent consultables.",
+      "delete": "Supprimer",
+      "edit": "Modifier",
+      "alertEnterShort": "Alerte entrée",
+      "alertExitShort": "Alerte sortie",
+      "noGeometry": "Zone administrative WhatsGPS : tracé non disponible, elle n'est ni affichée ni suivie.",
+      "insideNow": "Camions présents",
+      "visitsToday": "Passages aujourd'hui",
+      "avgDuration": "Durée moyenne sur place",
+      "allFleets": "Tous les camions",
+      "someFleets": "{n} flotte(s)",
+      "vehiclesInside": "Camions dans la zone",
+      "noVehicleInside": "Aucun camion dans la zone",
+      "recentVisits": "Derniers passages",
+      "noVisit": "Aucun passage enregistré",
+      "notFound": "Zone introuvable",
+      "withAlerts": "alertes",
+      "stillInside": "en cours",
+      "emptyTitle": "Aucune zone",
+      "emptyBody": "Dessinez les sites (mine, stockage, port) et les zones autorisées ou interdites : My LSC enregistre chaque entrée et sortie de camion et calcule le temps passé sur place.",
+      "type": {
+        "mine": "Mine",
+        "stockage": "Stockage",
+        "port": "Port",
+        "authorized": "Zone autorisée",
+        "forbidden": "Zone interdite",
+        "other": "Autre"
+      },
+      "typeHint": {
+        "mine": "Site de chargement : temps d'attente et de chargement à la mine.",
+        "stockage": "Site de stockage : déchargement (zone mine) ou chargement (zone port).",
+        "port": "Site de déchargement au port.",
+        "authorized": "Périmètre de circulation : une sortie déclenche une alerte critique.",
+        "forbidden": "Lieu interdit : une entrée déclenche une alerte critique.",
+        "other": "Zone suivie (garage, base vie, poste de contrôle…)."
+      },
+      "shape": {
+        "circle": "Cercle",
+        "polygon": "Polygone"
+      },
+      "editor": {
+        "newTitle": "Nouvelle zone",
+        "editTitle": "Modifier la zone",
+        "save": "Enregistrer",
+        "saved": "Zone enregistrée",
+        "saveError": "Enregistrement impossible :",
+        "nameRequired": "Donnez un nom à la zone",
+        "centerRequired": "Touchez la carte pour placer le centre du cercle",
+        "pointsRequired": "Placez au moins 3 points sur la carte",
+        "whatsGpsGeometry": "Tracé importé de WhatsGPS (lecture seule)",
+        "circleHint": "Touchez la carte pour placer le centre, réglez le rayon à droite",
+        "polygonHint": "Touchez la carte pour ajouter les sommets ({n} placés)",
+        "undo": "Annuler le dernier point",
+        "clear": "Effacer le tracé",
+        "whatsGpsNote": "Zone créée dans le portail WhatsGPS : son nom et son tracé s'y modifient. Ici, vous choisissez son type, les alertes My LSC et les flottes concernées.",
+        "whatsGpsAlarmsNote": "Ses alarmes d'entrée/sortie sont activées dans WhatsGPS et remontent déjà dans les alertes : inutile de les activer aussi ici.",
+        "name": "Nom de la zone",
+        "type": "Type",
+        "radius": "Rayon",
+        "alerts": "Alertes",
+        "alertOnEnter": "Alerte à l'entrée d'un camion",
+        "alertOnExit": "Alerte à la sortie d'un camion",
+        "fleets": "Camions concernés",
+        "fleetsHint": "Limitez la zone à certaines flottes, ou laissez « Tous les camions ».",
+        "delayNote": "Les entrées et sorties sont détectées à chaque position (toutes les minutes) ; une modification est prise en compte en 2 minutes au plus. Une sortie n'est retenue qu'à plus de 40 m du bord."
+      }
+    }
   }
 }
