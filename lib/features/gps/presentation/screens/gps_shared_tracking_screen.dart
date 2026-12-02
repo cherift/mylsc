@@ -11,6 +11,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../../../../core/constants/app_constants.dart';
 import '../../../../core/i18n/app_localizations.dart';
 import '../../../../core/theme/app_theme.dart';
+import '../../../../core/utils/pdf_branding.dart';
 import '../../data/repositories/gps_share_repository.dart';
 import '../../domain/models/gps_device_model.dart';
 import '../../domain/models/gps_share_model.dart';
@@ -183,7 +184,10 @@ class _GpsSharedTrackingScreenState extends ConsumerState<GpsSharedTrackingScree
 
   void _fitIfNeeded() {
     if (_fitted || !_mapReady) return;
-    final points = [for (final v in _vehicles) if (v.position != null) v.position!];
+    final points = [
+      for (final v in _vehicles)
+        if (v.position != null) v.position!
+    ];
     if (points.isEmpty) return;
     _fitted = true;
     _fitPoints(points);
@@ -194,7 +198,8 @@ class _GpsSharedTrackingScreenState extends ConsumerState<GpsSharedTrackingScree
     if (points.length == 1) {
       _map.move(points.first, 14);
     } else {
-      _map.fitCamera(CameraFit.bounds(bounds: LatLngBounds.fromPoints(points), padding: const EdgeInsets.all(56), maxZoom: 15));
+      _map.fitCamera(
+          CameraFit.bounds(bounds: LatLngBounds.fromPoints(points), padding: const EdgeInsets.all(56), maxZoom: 15));
     }
   }
 
@@ -220,16 +225,37 @@ class _GpsSharedTrackingScreenState extends ConsumerState<GpsSharedTrackingScree
     );
   }
 
-  Widget _brand() => Row(
+  /// Logo de l'app + « My LSC by Sogela ». [compact] : logo seul (mobile).
+  Widget _brand({bool compact = false}) => Row(
         mainAxisSize: MainAxisSize.min,
         children: [
+          // Fond blanc : le logo bleu reste lisible sur le thème sombre.
           Container(
-            padding: const EdgeInsets.all(7),
-            decoration: BoxDecoration(color: AppColors.primary, borderRadius: BorderRadius.circular(10)),
-            child: const Icon(Iconsax.radar, color: Colors.white, size: 18),
+            width: 36,
+            height: 36,
+            padding: const EdgeInsets.all(3),
+            decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(10)),
+            child: Image.asset(PdfBranding.logoAsset, fit: BoxFit.contain),
           ),
-          const SizedBox(width: 10),
-          const Text('My LSC', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
+          if (!compact) ...[
+            const SizedBox(width: 10),
+            const Flexible(
+              child: Text.rich(
+                TextSpan(
+                  children: [
+                    TextSpan(
+                      text: AppConstants.appName,
+                      style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800),
+                    ),
+                    TextSpan(
+                      text: ' ${AppConstants.companyBrand}',
+                      style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500, color: AppColors.textSecondary),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
         ],
       );
 
@@ -373,12 +399,14 @@ class _GpsSharedTrackingScreenState extends ConsumerState<GpsSharedTrackingScree
       ),
       child: Row(
         children: [
-          if (wide) ...[_brand(), const SizedBox(width: 18)],
+          _brand(compact: !wide),
+          SizedBox(width: wide ? 18 : 10),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(name, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
+                Text(name,
+                    overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
                 const SizedBox(height: 2),
                 Text(
                   [
@@ -471,7 +499,8 @@ class _GpsSharedTrackingScreenState extends ConsumerState<GpsSharedTrackingScree
                       ],
                     ),
                   ),
-                  Text(GpsFormat.time(v.pointTime), style: const TextStyle(color: AppColors.textTertiary, fontSize: 11.5)),
+                  Text(GpsFormat.time(v.pointTime),
+                      style: const TextStyle(color: AppColors.textTertiary, fontSize: 11.5)),
                 ],
               ),
             ),
@@ -621,9 +650,11 @@ class _SelectedCard extends StatelessWidget {
               Icon(v.status.icon, color: v.status.color, size: 20),
               const SizedBox(width: 8),
               Expanded(
-                child: Text(v.displayName, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w700)),
+                child: Text(v.displayName,
+                    overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w700)),
               ),
-              IconButton(onPressed: onClose, icon: const Icon(Icons.close, size: 18), visualDensity: VisualDensity.compact),
+              IconButton(
+                  onPressed: onClose, icon: const Icon(Icons.close, size: 18), visualDensity: VisualDensity.compact),
             ],
           ),
           row(
@@ -634,7 +665,8 @@ class _SelectedCard extends StatelessWidget {
             ].join(' · '),
           ),
           row(l10n.translate('gps.speed'), GpsFormat.speed(v.speed)),
-          row(l10n.translate('gps.lastFix'), '${GpsFormat.dateTime(v.pointTime)} (${GpsFormat.ago(l10n, v.pointTime)})'),
+          row(l10n.translate('gps.lastFix'),
+              '${GpsFormat.dateTime(v.pointTime)} (${GpsFormat.ago(l10n, v.pointTime)})'),
           if (v.position != null) row(l10n.translate('gps.coordinates'), GpsFormat.coords(v.lat!, v.lon!)),
         ],
       ),

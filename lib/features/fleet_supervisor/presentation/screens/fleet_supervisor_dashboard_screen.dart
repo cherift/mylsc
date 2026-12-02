@@ -1,4 +1,6 @@
 import 'dart:typed_data';
+import '../../../../core/constants/app_constants.dart';
+import '../../../../core/utils/pdf_branding.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:iconsax/iconsax.dart';
@@ -2427,11 +2429,13 @@ class _FleetSupervisorDashboardScreenState
 
     final doc = pw.Document();
 
+    final brand = await PdfBranding.load();
+
     doc.addPage(
       pw.MultiPage(
         pageFormat: PdfPageFormat.a4,
         margin: const pw.EdgeInsets.all(32),
-        header: (_) => pw.Column(
+        header: brand.header((_) => pw.Column(
           crossAxisAlignment: pw.CrossAxisAlignment.start,
           children: [
             pw.Row(
@@ -2460,10 +2464,10 @@ class _FleetSupervisorDashboardScreenState
             ),
             pw.Divider(color: PdfColors.blueGrey200, thickness: 1),
           ],
-        ),
+        )),
         footer: (_) => pw.Center(
           child: pw.Text(
-            'Généré le ${fmt.format(DateTime.now())}  ·  My LSC',
+            'Généré le ${fmt.format(DateTime.now())}  ·  ${AppConstants.appName} ${AppConstants.companyBrand}',
             style: const pw.TextStyle(fontSize: 8, color: PdfColors.blueGrey400),
           ),
         ),

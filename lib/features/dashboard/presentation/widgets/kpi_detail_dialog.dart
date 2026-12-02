@@ -1,4 +1,5 @@
 import 'dart:io';
+import '../../../../core/utils/pdf_branding.dart';
 import 'package:excel/excel.dart' as xl;
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
@@ -973,6 +974,7 @@ class _KpiDetailDialogState extends State<KpiDetailDialog> {
       BuildContext context, List<KpiDetailItem> filtered) async {
     final l10n = AppLocalizations.of(context);
     final pdf = pw.Document();
+    final brand = await PdfBranding.load();
     final headerLines = _exportHeaderLines(l10n);
 
     final headerFields = ['Titre', 'Sous-titre', 'Valeur'];
@@ -985,7 +987,7 @@ class _KpiDetailDialogState extends State<KpiDetailDialog> {
     pdf.addPage(
       pw.MultiPage(
         pageFormat: PdfPageFormat.a4.landscape,
-        header: (_) => pw.Column(
+        header: brand.header((_) => pw.Column(
           crossAxisAlignment: pw.CrossAxisAlignment.start,
           children: [
             pw.Text(
@@ -999,7 +1001,7 @@ class _KpiDetailDialogState extends State<KpiDetailDialog> {
                 style: const pw.TextStyle(fontSize: 9, color: PdfColors.grey600),
               ),
           ],
-        ),
+        )),
         build: (_) => [
           pw.SizedBox(height: 10),
           pw.Table(

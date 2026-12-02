@@ -8,6 +8,9 @@ class AppConstants {
   // INFORMATIONS DE L'APPLICATION
   // ============================================
   static const String appName = 'My LSC';
+
+  /// Signature de l'entreprise (en-têtes des rapports PDF).
+  static const String companyBrand = 'by Sogela';
   static const String appVersion = '1.0.0';
   static const String appBuildNumber = '1';
 

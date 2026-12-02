@@ -1,4 +1,5 @@
 import 'dart:io';
+import '../../../../core/utils/pdf_branding.dart';
 import 'package:excel/excel.dart' as xl;
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
@@ -1344,6 +1345,7 @@ class _DirectionFuelReportScreenState
 
   Future<void> _exportPdf(AppLocalizations l10n) async {
     final pdf = pw.Document();
+    final brand = await PdfBranding.load();
 
     final headers = _filterRow(_exportHeaders);
     final rows = _summaries.map((s) => _filterRow(_summaryToRow(s))).toList();
@@ -1351,7 +1353,7 @@ class _DirectionFuelReportScreenState
     pdf.addPage(
       pw.MultiPage(
         pageFormat: PdfPageFormat.a4.landscape,
-        header: (ctx) => pw.Column(
+        header: brand.header((ctx) => pw.Column(
           crossAxisAlignment: pw.CrossAxisAlignment.start,
           children: [
             pw.Text(
@@ -1376,7 +1378,7 @@ class _DirectionFuelReportScreenState
                   fontSize: 9, color: PdfColors.grey600),
             ),
           ],
-        ),
+        )),
         build: (ctx) => [
           pw.SizedBox(height: 12),
           pw.Table(

@@ -1,6 +1,6 @@
 import 'dart:typed_data';
+import '../../../../core/utils/pdf_branding.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart' show rootBundle;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:iconsax/iconsax.dart';
 import 'package:pdf/pdf.dart';
@@ -82,17 +82,8 @@ class _WeighingDetailDialogState
   Future<Uint8List> _buildPdf(AppLocalizations l10n) async {
     final pdf = pw.Document();
 
-    // Logo de l'entreprise (asset embarqué, fonctionne sur toutes les
-    // plateformes y compris web).
-    pw.MemoryImage? logoImage;
-    try {
-      final logoBytes = (await rootBundle.load('assets/images/logo.png'))
-          .buffer
-          .asUint8List();
-      logoImage = pw.MemoryImage(logoBytes);
-    } catch (_) {
-      // Pas de logo : on continue sans
-    }
+    // En-tête entreprise (logo embarqué, fonctionne aussi sur le web)
+    final brand = await PdfBranding.load();
 
     // Télécharger les photos — `networkImage` (package:printing) fonctionne
     // sur toutes les plateformes, contrairement à dart:io HttpClient qui
@@ -134,35 +125,7 @@ class _WeighingDetailDialogState
             crossAxisAlignment: pw.CrossAxisAlignment.start,
             children: [
               // ── En-tête entreprise (logo + nom) ───────────────────
-              pw.Row(
-                children: [
-                  if (logoImage != null) ...[
-                    pw.Image(logoImage, width: 32, height: 32),
-                    pw.SizedBox(width: 8),
-                  ],
-                  pw.Column(
-                    crossAxisAlignment: pw.CrossAxisAlignment.start,
-                    children: [
-                      pw.Text(
-                        'My LSC',
-                        style: pw.TextStyle(
-                          fontSize: 16,
-                          fontWeight: pw.FontWeight.bold,
-                          color: const PdfColor.fromInt(0xFF1E3A5F),
-                        ),
-                      ),
-                      pw.Text(
-                        'Gestion de Flotte',
-                        style: const pw.TextStyle(
-                            fontSize: 8, color: PdfColors.grey500),
-                      ),
-                    ],
-                  ),
-                ],
-              ),
-              pw.SizedBox(height: 10),
-              pw.Divider(color: PdfColors.grey300),
-              pw.SizedBox(height: 4),
+              brand.bar(logoSize: 26),
 
               // ── En-tête bon ────────────────────────────────────────
               pw.Container(

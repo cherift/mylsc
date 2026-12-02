@@ -1,4 +1,5 @@
 import 'dart:io';
+import '../../../../core/utils/pdf_branding.dart';
 import 'package:excel/excel.dart' as xl;
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
@@ -576,6 +577,7 @@ class _RavitaillementTab extends ConsumerWidget {
   Future<void> _exportPdf(BuildContext context,
       List<FuelSupplyEntryModel> entries, AppLocalizations l10n) async {
     final pdf = pw.Document();
+    final brand = await PdfBranding.load();
     final headers = _headers(l10n);
     final rows = entries.map(_rowFor).toList();
     final totalL = entries.fold<double>(0, (s, e) => s + e.litersDelivered);
@@ -583,7 +585,7 @@ class _RavitaillementTab extends ConsumerWidget {
     pdf.addPage(
       pw.MultiPage(
         pageFormat: PdfPageFormat.a4.landscape,
-        header: (ctx) => pw.Column(
+        header: brand.header((ctx) => pw.Column(
           crossAxisAlignment: pw.CrossAxisAlignment.start,
           children: [
             pw.Text(l10n.translate('ravitaillement.title'),
@@ -601,7 +603,7 @@ class _RavitaillementTab extends ConsumerWidget {
                   fontSize: 10, color: PdfColors.grey700),
             ),
           ],
-        ),
+        )),
         build: (ctx) => [
           pw.SizedBox(height: 10),
           pw.Table(

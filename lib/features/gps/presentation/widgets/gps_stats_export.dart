@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import '../../../../core/utils/pdf_branding.dart';
 import 'package:excel/excel.dart' as xl;
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:intl/intl.dart';
@@ -114,6 +115,7 @@ class GpsStatsExport {
 
   static Future<void> pdf(GpsStatsTable t) async {
     final doc = pw.Document();
+    final brand = await PdfBranding.load();
     const small = pw.TextStyle(fontSize: 9, color: PdfColors.grey700);
 
     pw.Widget cell(String v, {bool bold = false, PdfColor? color}) => pw.Padding(
@@ -124,7 +126,7 @@ class GpsStatsExport {
     doc.addPage(
       pw.MultiPage(
         pageFormat: PdfPageFormat.a4.landscape,
-        header: (_) => pw.Column(
+        header: brand.header((_) => pw.Column(
           crossAxisAlignment: pw.CrossAxisAlignment.start,
           children: [
             pw.Text(t.title, style: pw.TextStyle(fontSize: 16, fontWeight: pw.FontWeight.bold)),
@@ -132,7 +134,7 @@ class GpsStatsExport {
             for (final (label, value) in t.filters) pw.Text('$label : $value', style: small),
             pw.SizedBox(height: 10),
           ],
-        ),
+        )),
         build: (_) => [
           pw.Table(
             border: pw.TableBorder.all(color: PdfColors.grey300),
