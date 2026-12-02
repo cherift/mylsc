@@ -598,6 +598,39 @@ service cloud.firestore {
     }
 
     // ------------------------------------------------------------------
+    // Suivi GPS (Itération 7) — écrit uniquement par les Cloud Functions
+    // (Admin SDK, hors règles). Le marquage "lu" passe par le callable
+    // markGpsAlertsRead. ⚠️ Inerte tant que le bloc temporaire
+    // `match /{document=**}` ci-dessus reste actif.
+    // ------------------------------------------------------------------
+    function canReadGps(fleetId) {
+      return isTopFleetManager() ||
+        hasRole('responsableOperations') ||
+        isSupervisorOfFleet(fleetId);
+    }
+
+    match /gps_devices/{carId} {
+      allow read: if canReadGps(resource.data.fleetId);
+      allow write: if false;
+    }
+
+    match /gps_tracks/{trackId} {
+      allow read: if canReadGps(resource.data.fleetId);
+      allow write: if false;
+    }
+
+    match /gps_alerts/{alertId} {
+      allow read: if canReadGps(resource.data.fleetId);
+      allow write: if false;
+    }
+
+    // État des synchronisations : réservé aux Cloud Functions
+    match /gps_config/{docId} {
+      allow read: if isDirection();
+      allow write: if false;
+    }
+
+    // ------------------------------------------------------------------
     // app_config (lu avant connexion pour la vérification de version)
     // ------------------------------------------------------------------
     match /app_config/{docId} {
