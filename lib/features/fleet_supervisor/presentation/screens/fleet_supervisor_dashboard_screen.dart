@@ -2427,9 +2427,9 @@ class _FleetSupervisorDashboardScreenState
           ],
         );
 
-    final doc = pw.Document();
-
     final brand = await PdfBranding.load();
+
+    final doc = pw.Document(theme: brand.theme);
 
     doc.addPage(
       pw.MultiPage(

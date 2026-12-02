@@ -576,8 +576,8 @@ class _RavitaillementTab extends ConsumerWidget {
 
   Future<void> _exportPdf(BuildContext context,
       List<FuelSupplyEntryModel> entries, AppLocalizations l10n) async {
-    final pdf = pw.Document();
     final brand = await PdfBranding.load();
+    final pdf = pw.Document(theme: brand.theme);
     final headers = _headers(l10n);
     final rows = entries.map(_rowFor).toList();
     final totalL = entries.fold<double>(0, (s, e) => s + e.litersDelivered);

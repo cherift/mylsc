@@ -8,22 +8,36 @@ import '../constants/app_constants.dart';
 /// En-tête commun à tous les rapports PDF : logo + « My LSC by Sogela »,
 /// date d'édition à droite et filet bleu.
 ///
+/// Fournit aussi la police Unicode des PDF ([theme]) : Helvetica, la police
+/// par défaut du package `pdf`, ne couvre que le latin de base et affiche un
+/// carré barré pour « → », « − » ou l'espace fine des milliers (`fr_FR`).
+///
 /// ```dart
 /// final brand = await PdfBranding.load();
+/// final pdf = pw.Document(theme: brand.theme);
 /// pw.MultiPage(header: brand.header((ctx) => monEnTete), ...)
 /// ```
 class PdfBranding {
-  const PdfBranding._(this.logo, this.generatedAt);
+  const PdfBranding._(this.logo, this.generatedAt, this.theme);
 
   static const logoAsset = 'assets/images/logo.png';
+  static const _regularFont = 'assets/fonts/NotoSans-Regular.ttf';
+  static const _boldFont = 'assets/fonts/NotoSans-Bold.ttf';
+
+  /// Secours pour les flèches et symboles mathématiques (→, ≥, ≤…).
+  static const _symbolsFont = 'assets/fonts/NotoSansMath-Regular.ttf';
   static const _blue = PdfColor.fromInt(0xFF0B3D91);
   static const _accent = PdfColor.fromInt(0xFF1E88E5);
 
   static pw.MemoryImage? _cachedLogo;
+  static pw.ThemeData? _cachedTheme;
 
   /// Logo de l'app (null si l'asset est illisible : l'en-tête reste valable).
   final pw.MemoryImage? logo;
   final DateTime generatedAt;
+
+  /// Thème des documents (Noto Sans) ; null si les polices sont illisibles.
+  final pw.ThemeData? theme;
 
   /// Charge le logo une seule fois (asset embarqué, fonctionne aussi sur le web).
   static Future<PdfBranding> load() async {
@@ -35,7 +49,23 @@ class PdfBranding {
         // Pas de logo : nom seul
       }
     }
-    return PdfBranding._(_cachedLogo, DateTime.now());
+    if (_cachedTheme == null) {
+      try {
+        final regular = pw.Font.ttf(await rootBundle.load(_regularFont));
+        final bold = pw.Font.ttf(await rootBundle.load(_boldFont));
+        final symbols = pw.Font.ttf(await rootBundle.load(_symbolsFont));
+        _cachedTheme = pw.ThemeData.withFont(
+          base: regular,
+          bold: bold,
+          italic: regular,
+          boldItalic: bold,
+          fontFallback: [symbols],
+        );
+      } catch (_) {
+        // Polices indisponibles : police par défaut du package
+      }
+    }
+    return PdfBranding._(_cachedLogo, DateTime.now(), _cachedTheme);
   }
 
   /// Bandeau entreprise seul (pour les pages simples `pw.Page`).

@@ -475,8 +475,8 @@ class _FuelLedgerTabState extends ConsumerState<FuelLedgerTab> {
 
   Future<void> _exportPdf(AppLocalizations l10n,
       List<FuelStockMovement> rows, _Summary summary) async {
-    final pdf = pw.Document();
     final brand = await PdfBranding.load();
+    final pdf = pw.Document(theme: brand.theme);
     final headers = _headers(l10n);
 
     pdf.addPage(

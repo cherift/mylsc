@@ -683,8 +683,8 @@ class _FleetStatisticsScreenState
   Future<void> _exportPdf(BuildContext context,
       List<FleetModel> fleets, AppLocalizations l10n) async {
     final numFmt = NumberFormat('#,##0.0', 'fr_FR');
-    final pdf = pw.Document();
     final brand = await PdfBranding.load();
+    final pdf = pw.Document(theme: brand.theme);
 
     final headers = _buildExportHeaders(l10n);
 
@@ -965,8 +965,8 @@ class _FleetStatisticsScreenState
   Future<void> _exportKpiPdf(BuildContext context,
       List<FleetModel> fleets, AppLocalizations l10n) async {
     final numFmt = NumberFormat('#,##0', 'fr_FR');
-    final pdf = pw.Document();
     final brand = await PdfBranding.load();
+    final pdf = pw.Document(theme: brand.theme);
     final headers = _kpiHeaders(l10n);
     pdf.addPage(pw.MultiPage(
       pageFormat: PdfPageFormat.a4,

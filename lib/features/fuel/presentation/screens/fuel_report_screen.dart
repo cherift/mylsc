@@ -1161,9 +1161,9 @@ class _FuelReportScreenState extends ConsumerState<FuelReportScreen> {
     final startFmt = _fmtDate(_startDate);
     final endFmt = _fmtDate(_endDate);
 
-    final pdf = pw.Document();
-
     final brand = await PdfBranding.load();
+
+    final pdf = pw.Document(theme: brand.theme);
 
     pdf.addPage(
       pw.MultiPage(

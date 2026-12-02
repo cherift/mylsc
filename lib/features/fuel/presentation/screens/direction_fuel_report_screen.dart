@@ -1344,8 +1344,8 @@ class _DirectionFuelReportScreenState
   // ═══════════════════════════════════════════════════════════════
 
   Future<void> _exportPdf(AppLocalizations l10n) async {
-    final pdf = pw.Document();
     final brand = await PdfBranding.load();
+    final pdf = pw.Document(theme: brand.theme);
 
     final headers = _filterRow(_exportHeaders);
     final rows = _summaries.map((s) => _filterRow(_summaryToRow(s))).toList();

@@ -47,8 +47,8 @@ class _FuelRequestDetailSheetState
   // ── Génération PDF ──────────────────────────────────────────────────────────
 
   Future<Uint8List> _buildPdf(FuelRequestModel r) async {
-    final doc = pw.Document();
     final brand = await PdfBranding.load();
+    final doc = pw.Document(theme: brand.theme);
 
     // Fetch de la photo du bon (avant la construction synchrone du PDF)
     pw.ImageProvider? receiptImage;

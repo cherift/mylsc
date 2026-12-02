@@ -114,8 +114,8 @@ class GpsStatsExport {
   }
 
   static Future<void> pdf(GpsStatsTable t) async {
-    final doc = pw.Document();
     final brand = await PdfBranding.load();
+    final doc = pw.Document(theme: brand.theme);
     const small = pw.TextStyle(fontSize: 9, color: PdfColors.grey700);
 
     pw.Widget cell(String v, {bool bold = false, PdfColor? color}) => pw.Padding(

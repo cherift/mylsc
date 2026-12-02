@@ -973,8 +973,8 @@ class _KpiDetailDialogState extends State<KpiDetailDialog> {
   Future<void> _exportPdf(
       BuildContext context, List<KpiDetailItem> filtered) async {
     final l10n = AppLocalizations.of(context);
-    final pdf = pw.Document();
     final brand = await PdfBranding.load();
+    final pdf = pw.Document(theme: brand.theme);
     final headerLines = _exportHeaderLines(l10n);
 
     final headerFields = ['Titre', 'Sous-titre', 'Valeur'];

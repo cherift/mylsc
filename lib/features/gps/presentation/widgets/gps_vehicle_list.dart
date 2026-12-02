@@ -57,8 +57,7 @@ class _GpsVehicleListState extends ConsumerState<GpsVehicleList> {
     for (final d in widget.devices) {
       groups.putIfAbsent(d.groupName ?? l10n.translate('gps.noGroup'), () => []).add(d);
     }
-    final groupNames = groups.keys.toList()
-      ..sort((a, b) => groups[b]!.length.compareTo(groups[a]!.length));
+    final groupNames = groups.keys.toList()..sort((a, b) => groups[b]!.length.compareTo(groups[a]!.length));
 
     return ListView(
       controller: widget.controller,
@@ -137,7 +136,8 @@ class _GroupHeader extends StatelessWidget {
                 ),
                 child: Text(
                   '$moving',
-                  style: TextStyle(color: GpsVehicleStatus.enMouvement.color, fontSize: 11, fontWeight: FontWeight.w700),
+                  style:
+                      TextStyle(color: GpsVehicleStatus.enMouvement.color, fontSize: 11, fontWeight: FontWeight.w700),
                 ),
               ),
             Text('$count', style: const TextStyle(color: AppColors.textTertiary, fontSize: 12)),
@@ -166,6 +166,7 @@ class _VehicleTile extends StatelessWidget {
     final l10n = AppLocalizations.of(context);
     final s = device.status;
     final moving = s == GpsVehicleStatus.enMouvement;
+    final since = device.statusSince ?? device.staticTime;
 
     return Padding(
       padding: const EdgeInsets.only(bottom: 6),
@@ -221,7 +222,15 @@ class _VehicleTile extends StatelessWidget {
                         [
                           l10n.translate(s.l10nKey),
                           if (driver != null) driver!,
-                          GpsFormat.ago(l10n, device.pointTime),
+                          // Durée dans le statut (début de l'arrêt pour un camion
+                          // immobile), comme la fiche et la page partagée ; la
+                          // dernière position est rafraîchie même à l'arrêt.
+                          if (since != null)
+                            l10n
+                                .translate('gps.since')
+                                .replaceAll('{d}', GpsFormat.duration(DateTime.now().difference(since)))
+                          else
+                            GpsFormat.ago(l10n, device.pointTime),
                         ].join(' · '),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,

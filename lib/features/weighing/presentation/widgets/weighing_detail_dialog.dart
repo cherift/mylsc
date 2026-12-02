@@ -80,10 +80,9 @@ class _WeighingDetailDialogState
   }
 
   Future<Uint8List> _buildPdf(AppLocalizations l10n) async {
-    final pdf = pw.Document();
-
     // En-tête entreprise (logo embarqué, fonctionne aussi sur le web)
     final brand = await PdfBranding.load();
+    final pdf = pw.Document(theme: brand.theme);
 
     // Télécharger les photos — `networkImage` (package:printing) fonctionne
     // sur toutes les plateformes, contrairement à dart:io HttpClient qui
