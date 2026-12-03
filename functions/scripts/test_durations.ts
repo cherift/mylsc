@@ -16,18 +16,25 @@ assert.strictEqual(du.parseSpeedLimit("60km/h"), 60);
 assert.strictEqual(du.parseSpeedLimit("TRANSPORT TBA,206628"), null, "nom de zone, pas une limite");
 assert.strictEqual(du.parseSpeedLimit(null), null);
 
-// Épisode : 40 50 [62 71 68] 45 → 3 points au-dessus de 50, de 10:02 à 10:04
+// Épisode : 40 50 [62 71 68] 45 → au-dessus de 50 de 10:01 (franchissement
+// entre 50 et 62) à 10:04:47 (entre 68 et 45 : 18/23 de minute)
 const track = pts([40, 50, 62, 71, 68, 45, 30]);
 const ep = du.overspeedEpisode(track, t0 + 3 * min, 50, t0 + 60 * min);
 assert.strictEqual(ep.status, "done");
-assert.strictEqual(ep.start, t0 + 2 * min);
-assert.strictEqual(ep.end, t0 + 4 * min);
+assert.strictEqual(ep.start, t0 + 1 * min);
+assert.strictEqual(ep.end, t0 + 4 * min + Math.round((18 / 23) * min));
 assert.strictEqual(ep.maxSpeed, 71);
+
+// Un seul point au-dessus : durée à la seconde (plus de « < 1 min »)
+const blip = du.overspeedEpisode(pts([40, 70, 40]), t0 + min, 60, t0 + 60 * min);
+// montée 40→70 : limite 60 atteinte aux 2/3 de la minute ; descente 70→40 : au 1/3
+assert.strictEqual((blip.end! - blip.start!) / 1000, 40);
+assert.strictEqual(du.crossingTime({ t: 0, s: 40 }, { t: 60_000, s: 70 }, 60), 40_000);
 
 // Un trou de plus de 3 min coupe l'épisode
 const gap = [...pts([62, 65]), { t: t0 + 10 * min, s: 70 }];
 const epGap = du.overspeedEpisode(gap, t0, 50, t0 + 60 * min);
-assert.strictEqual(epGap.end, t0 + min);
+assert.strictEqual(epGap.end, t0 + min, "pas d'interpolation au-delà d'un trou");
 
 // Toujours au-dessus de la limite au dernier point récent → en attente
 const running = du.overspeedEpisode(pts([62, 70]), t0, 50, t0 + 2 * min);

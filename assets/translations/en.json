@@ -1568,7 +1568,6 @@
         "label": "Details",
         "speed": "Speed (km/h)",
         "read": "Read",
-        "maxSpeedDuration": "Max overspeed duration",
         "duration": "Duration"
       },
       "alertsView": "Alerts",

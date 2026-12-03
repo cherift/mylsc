@@ -31,6 +31,18 @@ class GpsFormat {
     return '${d.inDays} j ${d.inHours % 24} h';
   }
 
+  /// Durée exacte : « 45 s », « 3 min 20 s », « 1 h 05 min », « 2 j 3 h ».
+  static String preciseDuration(Duration d) {
+    final s = d.inSeconds;
+    if (s < 60) return '$s s';
+    if (d.inHours < 1) {
+      final sec = s % 60;
+      return sec == 0 ? '${d.inMinutes} min' : '${d.inMinutes} min ${sec.toString().padLeft(2, '0')} s';
+    }
+    if (d.inDays < 1) return '${d.inHours} h ${(d.inMinutes % 60).toString().padLeft(2, '0')} min';
+    return '${d.inDays} j ${d.inHours % 24} h';
+  }
+
   /// « il y a 3 min », « il y a 2 h 05 »
   static String ago(AppLocalizations l10n, DateTime? t) {
     if (t == null) return '—';
@@ -43,7 +55,7 @@ class GpsFormat {
   /// « en cours » si l'épisode n'est pas terminé, null si sans objet.
   static String? alertDuration(AppLocalizations l10n, GpsAlertModel a) {
     final d = a.duration;
-    if (d != null) return duration(d);
+    if (d != null) return preciseDuration(d);
     if (a.durationPending) return l10n.translate('gps.alerts.durationOngoing');
     return null;
   }
