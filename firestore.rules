@@ -598,6 +598,91 @@ service cloud.firestore {
     }
 
     // ------------------------------------------------------------------
+    // Suivi GPS (Itération 7) — écrit uniquement par les Cloud Functions
+    // (Admin SDK, hors règles). Le marquage "lu" passe par le callable
+    // markGpsAlertsRead. ⚠️ Inerte tant que le bloc temporaire
+    // `match /{document=**}` ci-dessus reste actif.
+    // ------------------------------------------------------------------
+    function canReadGps(fleetId) {
+      return isTopFleetManager() ||
+        hasRole('responsableOperations') ||
+        isSupervisorOfFleet(fleetId);
+    }
+
+    match /gps_devices/{carId} {
+      allow read: if canReadGps(resource.data.fleetId);
+      allow write: if false;
+    }
+
+    match /gps_tracks/{trackId} {
+      // Un jour sans point n'a pas de document : sa lecture (null) ne révèle rien.
+      allow get: if isActiveUser() && (resource == null || canReadGps(resource.data.fleetId));
+      allow list: if canReadGps(resource.data.fleetId);
+      allow write: if false;
+    }
+
+    match /gps_alerts/{alertId} {
+      allow read: if canReadGps(resource.data.fleetId);
+      allow write: if false;
+    }
+
+    // Zones géographiques (G.8). Lecture : tous les profils GPS (une zone n'est
+    // pas sensible et le superviseur doit voir celles de ses flottes). Écriture :
+    // zones dessinées dans l'app ; pour une zone importée de WhatsGPS, seuls le
+    // type, les alertes et les flottes sont modifiables (le tracé vient du portail).
+    function canManageGpsZones() {
+      return isTopFleetManager() || hasRole('responsableOperations');
+    }
+
+    match /gps_zones/{zoneId} {
+      allow read: if canManageGpsZones() || hasRole('superviseurFlotte');
+      allow create: if canManageGpsZones() &&
+        request.resource.data.source == 'mylsc' &&
+        request.resource.data.isActive == true &&
+        request.resource.data.name is string && request.resource.data.name.size() > 0 &&
+        request.resource.data.type in ['mine', 'stockage', 'port', 'authorized', 'forbidden', 'other'] &&
+        request.resource.data.shape in ['circle', 'polygon'] &&
+        request.resource.data.createdBy == uid();
+      allow update: if canManageGpsZones() &&
+        request.resource.data.type in ['mine', 'stockage', 'port', 'authorized', 'forbidden', 'other'] &&
+        (resource.data.source == 'whatsgps'
+          ? onlyFieldsChanged(['type', 'alertOnEnter', 'alertOnExit', 'fleetIds', 'updatedAt', 'updatedBy'])
+          : fieldUnchanged('source') && fieldUnchanged('createdBy') &&
+            request.resource.data.shape in ['circle', 'polygon']);
+      allow delete: if false; // désactivation (isActive = false) : les passages restent lisibles
+    }
+
+    // Passages dans les zones : écrits par syncGpsPositions
+    match /gps_zone_visits/{visitId} {
+      allow read: if canReadGps(resource.data.fleetId);
+      allow write: if false;
+    }
+
+    // Statistiques journalières (km, excès de vitesse, arrêts) : import nocturne WhatsGPS
+    match /gps_daily/{statId} {
+      allow read: if canReadGps(resource.data.fleetId);
+      allow write: if false;
+    }
+
+    // Partages du suivi en direct avec une équipe externe (G.9) : gérés par le
+    // callable manageGpsShare (direction). Le mot de passe (empreinte) et la clé
+    // de session restent dans private/, jamais lisibles depuis l'app.
+    match /gps_shares/{shareId} {
+      allow read: if isDirection();
+      allow write: if false;
+
+      match /private/{docId} {
+        allow read, write: if false;
+      }
+    }
+
+    // État des synchronisations : réservé aux Cloud Functions
+    match /gps_config/{docId} {
+      allow read: if isDirection();
+      allow write: if false;
+    }
+
+    // ------------------------------------------------------------------
     // app_config (lu avant connexion pour la vérification de version)
     // ------------------------------------------------------------------
     match /app_config/{docId} {

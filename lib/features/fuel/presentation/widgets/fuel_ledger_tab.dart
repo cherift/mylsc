@@ -1,4 +1,5 @@
 import 'dart:io';
+import '../../../../core/utils/pdf_branding.dart';
 import 'package:excel/excel.dart' as xl;
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
@@ -474,13 +475,14 @@ class _FuelLedgerTabState extends ConsumerState<FuelLedgerTab> {
 
   Future<void> _exportPdf(AppLocalizations l10n,
       List<FuelStockMovement> rows, _Summary summary) async {
-    final pdf = pw.Document();
+    final brand = await PdfBranding.load();
+    final pdf = pw.Document(theme: brand.theme);
     final headers = _headers(l10n);
 
     pdf.addPage(
       pw.MultiPage(
         pageFormat: PdfPageFormat.a4.landscape,
-        header: (_) => pw.Column(
+        header: brand.header((_) => pw.Column(
           crossAxisAlignment: pw.CrossAxisAlignment.start,
           children: [
             pw.Text(l10n.translate('fuelLedger.title'),
@@ -492,7 +494,7 @@ class _FuelLedgerTabState extends ConsumerState<FuelLedgerTab> {
                   style: const pw.TextStyle(
                       fontSize: 9, color: PdfColors.grey700)),
           ],
-        ),
+        )),
         build: (_) => [
           pw.SizedBox(height: 10),
           pw.TableHelper.fromTextArray(

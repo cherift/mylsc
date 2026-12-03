@@ -1,1 +1,75 @@
-{"firestore":{"rules":"firestore.rules","indexes":"firestore.indexes.json"},"flutter":{"platforms":{"android":{"default":{"projectId":"soguifleet-manager","appId":"1:112122756366:android:7435859e80e316373fab5f","fileOutput":"android/app/google-services.json"}},"ios":{"default":{"projectId":"soguifleet-manager","appId":"1:112122756366:ios:4dc1c03248a823d93fab5f","uploadDebugSymbols":false,"fileOutput":"ios/Runner/GoogleService-Info.plist"}},"macos":{"default":{"projectId":"soguifleet-manager","appId":"1:112122756366:ios:4dc1c03248a823d93fab5f","uploadDebugSymbols":false,"fileOutput":"macos/Runner/GoogleService-Info.plist"}},"dart":{"lib/firebase_options.dart":{"projectId":"soguifleet-manager","configurations":{"android":"1:112122756366:android:7435859e80e316373fab5f","ios":"1:112122756366:ios:4dc1c03248a823d93fab5f"}}}}},"storage":{"rules":"storage.rules"},"hosting":{"public":"build/web","ignore":["firebase.json","**/.*","**/node_modules/**"],"rewrites":[{"source":"**","destination":"/index.html"}]}}
+{
+  "firestore": {
+    "rules": "firestore.rules",
+    "indexes": "firestore.indexes.json"
+  },
+  "flutter": {
+    "platforms": {
+      "android": {
+        "default": {
+          "projectId": "soguifleet-manager",
+          "appId": "1:112122756366:android:7435859e80e316373fab5f",
+          "fileOutput": "android/app/google-services.json"
+        }
+      },
+      "ios": {
+        "default": {
+          "projectId": "soguifleet-manager",
+          "appId": "1:112122756366:ios:4dc1c03248a823d93fab5f",
+          "uploadDebugSymbols": false,
+          "fileOutput": "ios/Runner/GoogleService-Info.plist"
+        }
+      },
+      "macos": {
+        "default": {
+          "projectId": "soguifleet-manager",
+          "appId": "1:112122756366:ios:4dc1c03248a823d93fab5f",
+          "uploadDebugSymbols": false,
+          "fileOutput": "macos/Runner/GoogleService-Info.plist"
+        }
+      },
+      "dart": {
+        "lib/firebase_options.dart": {
+          "projectId": "soguifleet-manager",
+          "configurations": {
+            "android": "1:112122756366:android:7435859e80e316373fab5f",
+            "ios": "1:112122756366:ios:4dc1c03248a823d93fab5f"
+          }
+        }
+      }
+    }
+  },
+  "storage": {
+    "rules": "storage.rules"
+  },
+  "hosting": {
+    "public": "build/web",
+    "ignore": [
+      "firebase.json",
+      "**/.*",
+      "**/node_modules/**"
+    ],
+    "rewrites": [
+      {
+        "source": "**",
+        "destination": "/index.html"
+      }
+    ]
+  },
+  "functions": [
+    {
+      "source": "functions",
+      "codebase": "default",
+      "ignore": [
+        "node_modules",
+        ".git",
+        "firebase-debug.log",
+        "firebase-debug.*.log",
+        "*.local"
+      ],
+      "predeploy": [
+        "npm --prefix \"$RESOURCE_DIR\" run build"
+      ]
+    }
+  ]
+}

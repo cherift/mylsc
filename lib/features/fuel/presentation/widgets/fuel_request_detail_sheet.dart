@@ -1,4 +1,6 @@
 import 'package:flutter/foundation.dart';
+import '../../../../core/constants/app_constants.dart';
+import '../../../../core/utils/pdf_branding.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:pdf/pdf.dart';
@@ -45,7 +47,8 @@ class _FuelRequestDetailSheetState
   // ── Génération PDF ──────────────────────────────────────────────────────────
 
   Future<Uint8List> _buildPdf(FuelRequestModel r) async {
-    final doc = pw.Document();
+    final brand = await PdfBranding.load();
+    final doc = pw.Document(theme: brand.theme);
 
     // Fetch de la photo du bon (avant la construction synchrone du PDF)
     pw.ImageProvider? receiptImage;
@@ -74,45 +77,26 @@ class _FuelRequestDetailSheetState
         build: (ctx) => pw.Column(
           crossAxisAlignment: pw.CrossAxisAlignment.start,
           children: [
-            // ── En-tête ──────────────────────────────────────────────────
-            pw.Row(
-              mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
-              children: [
-                pw.Column(
-                  crossAxisAlignment: pw.CrossAxisAlignment.start,
-                  children: [
-                    pw.Text(
-                      'My LSC',
-                      style: pw.TextStyle(
-                        fontSize: 22,
-                        fontWeight: pw.FontWeight.bold,
-                        color: PdfColors.blueGrey900,
-                      ),
-                    ),
-                    pw.Text(
-                      'Gestion de Flotte',
-                      style: const pw.TextStyle(
-                          fontSize: 11, color: PdfColors.blueGrey500),
-                    ),
-                  ],
+            // ── En-tête entreprise ────────────────────────────────────────
+            brand.bar(),
+            pw.Align(
+              alignment: pw.Alignment.centerRight,
+              child: pw.Container(
+                padding: const pw.EdgeInsets.symmetric(
+                    horizontal: 14, vertical: 6),
+                decoration: pw.BoxDecoration(
+                  color: statusHex,
+                  borderRadius: pw.BorderRadius.circular(20),
                 ),
-                pw.Container(
-                  padding: const pw.EdgeInsets.symmetric(
-                      horizontal: 14, vertical: 6),
-                  decoration: pw.BoxDecoration(
-                    color: statusHex,
-                    borderRadius: pw.BorderRadius.circular(20),
-                  ),
-                  child: pw.Text(
-                    r.status.label.toUpperCase(),
-                    style: pw.TextStyle(
-                      color: PdfColors.white,
-                      fontWeight: pw.FontWeight.bold,
-                      fontSize: 11,
-                    ),
+                child: pw.Text(
+                  r.status.label.toUpperCase(),
+                  style: pw.TextStyle(
+                    color: PdfColors.white,
+                    fontWeight: pw.FontWeight.bold,
+                    fontSize: 11,
                   ),
                 ),
-              ],
+              ),
             ),
             pw.SizedBox(height: 8),
             pw.Divider(color: PdfColors.blueGrey200),
@@ -225,7 +209,7 @@ class _FuelRequestDetailSheetState
             pw.SizedBox(height: 12),
             pw.Center(
               child: pw.Text(
-                'Document généré le ${_nowFormatted()}  ·  My LSC',
+                'Document généré le ${_nowFormatted()}  ·  ${AppConstants.appName} ${AppConstants.companyBrand}',
                 style: const pw.TextStyle(
                     fontSize: 9, color: PdfColors.blueGrey400),
               ),

@@ -1,4 +1,5 @@
 import 'dart:io';
+import '../../../../core/utils/pdf_branding.dart';
 import 'package:excel/excel.dart' as xl;
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/gestures.dart' show PointerDeviceKind;
@@ -523,13 +524,10 @@ class _FleetStatisticsScreenState
     return all.intersection(_filter.selectedTruckIds!);
   }
 
-  String _fmtDate(DateTime d) =>
-      '${d.day.toString().padLeft(2, '0')}/${d.month.toString().padLeft(2, '0')}/${d.year}';
-
   String _periodSummary(AppLocalizations l10n) {
     final dr = _filter.dateRange;
     if (dr == null) return l10n.translate('common.exportAllPeriods');
-    return '${_fmtDate(dr.start)} → ${_fmtDate(dr.end)}';
+    return DashboardFilter.formatRange(dr);
   }
 
   String _fleetsSummaryStats(AppLocalizations l10n, List<FleetModel> selected) {
@@ -685,7 +683,8 @@ class _FleetStatisticsScreenState
   Future<void> _exportPdf(BuildContext context,
       List<FleetModel> fleets, AppLocalizations l10n) async {
     final numFmt = NumberFormat('#,##0.0', 'fr_FR');
-    final pdf = pw.Document();
+    final brand = await PdfBranding.load();
+    final pdf = pw.Document(theme: brand.theme);
 
     final headers = _buildExportHeaders(l10n);
 
@@ -697,7 +696,7 @@ class _FleetStatisticsScreenState
     pdf.addPage(
       pw.MultiPage(
         pageFormat: PdfPageFormat.a4.landscape,
-        header: (ctx) => pw.Column(
+        header: brand.header((ctx) => pw.Column(
           crossAxisAlignment: pw.CrossAxisAlignment.start,
           children: [
             pw.Text(
@@ -724,7 +723,7 @@ class _FleetStatisticsScreenState
                 style: const pw.TextStyle(fontSize: 9, color: PdfColors.grey600),
               ),
           ],
-        ),
+        )),
         build: (ctx) => [
           pw.SizedBox(height: 12),
           pw.Table(
@@ -966,12 +965,13 @@ class _FleetStatisticsScreenState
   Future<void> _exportKpiPdf(BuildContext context,
       List<FleetModel> fleets, AppLocalizations l10n) async {
     final numFmt = NumberFormat('#,##0', 'fr_FR');
-    final pdf = pw.Document();
+    final brand = await PdfBranding.load();
+    final pdf = pw.Document(theme: brand.theme);
     final headers = _kpiHeaders(l10n);
     pdf.addPage(pw.MultiPage(
       pageFormat: PdfPageFormat.a4,
-      header: (ctx) => pw.Text(l10n.translate('statistics.periodTitle'),
-          style: pw.TextStyle(fontSize: 16, fontWeight: pw.FontWeight.bold)),
+      header: brand.header((ctx) => pw.Text(l10n.translate('statistics.periodTitle'),
+          style: pw.TextStyle(fontSize: 16, fontWeight: pw.FontWeight.bold))),
       build: (ctx) => [
         pw.SizedBox(height: 10),
         pw.Table(

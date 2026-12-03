@@ -26,6 +26,7 @@ import '../../../statistics/presentation/screens/fleet_statistics_screen.dart';
 import '../../../fuel/presentation/screens/ravitaillement_screen.dart';
 import '../../../storage/presentation/screens/storage_supervisor_screen.dart';
 import '../../../clients/presentation/screens/client_list_screen.dart';
+import '../../../gps/presentation/screens/gps_tracking_screen.dart';
 
 // ─── Nav item data ────────────────────────────────────────────────────────────
 
@@ -102,11 +103,12 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
           label: l10n.translate('dashboard.drivers'),
           pageIndex: 2,
         ),
-        _NavItem(
-          icon: Iconsax.location,
-          label: l10n.translate('dashboard.gpsTracking'),
-          pageIndex: 3,
-        ),
+        if (user.hasPermission(Permission.viewGpsTracking))
+          _NavItem(
+            icon: Iconsax.location,
+            label: l10n.translate('dashboard.gpsTracking'),
+            pageIndex: 3,
+          ),
         _NavItem(
           icon: Iconsax.people,
           label: l10n.translate('management.title'),
@@ -123,6 +125,13 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
           pageIndex: 7,
           onTapExtra: () => setState(() => _fleetSupervisorKey++),
         ),
+        // Suivi GPS limité aux camions de ses flottes (gpsFleetScopeProvider)
+        if (user.hasPermission(Permission.viewGpsTracking))
+          _NavItem(
+            icon: Iconsax.location,
+            label: l10n.translate('dashboard.gpsTracking'),
+            pageIndex: 3,
+          ),
         _NavItem(
           icon: Iconsax.chart_square,
           label: l10n.translate('statistics.title'),
@@ -633,6 +642,10 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
         return const TruckManagementScreen();
       case 2:
         return const DriverListScreen();
+      case 3:
+        return user.hasPermission(Permission.viewGpsTracking)
+            ? const GpsTrackingScreen()
+            : const SizedBox.shrink();
       case 4:
         return const UserManagementScreen();
       case 5:

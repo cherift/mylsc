@@ -12,6 +12,7 @@ import '../../../trips/presentation/providers/trip_providers.dart';
 import '../../../shifts/presentation/providers/shift_providers.dart';
 import '../../../breakdown/presentation/widgets/breakdown_alert_widget.dart';
 import '../../../breakdown/presentation/providers/breakdown_providers.dart';
+import '../../../gps/presentation/screens/gps_tracking_screen.dart';
 
 /// Écran du superviseur général - vue d'ensemble de toutes les flottes
 class GeneralSupervisorScreen extends ConsumerStatefulWidget {
@@ -167,6 +168,8 @@ class _GeneralSupervisorScreenState
         return _buildTripsTab(l10n);
       case 2:
         return _buildBreakdownsTab(l10n);
+      case 3:
+        return const GpsTrackingScreen();
       default:
         return _buildOverviewTab(l10n);
     }
@@ -749,6 +752,10 @@ class _GeneralSupervisorScreenState
         BottomNavigationBarItem(
           icon: const Icon(Iconsax.warning_2),
           label: l10n.translate('breakdown.title'),
+        ),
+        BottomNavigationBarItem(
+          icon: const Icon(Iconsax.location),
+          label: l10n.translate('dashboard.gpsTracking'),
         ),
       ],
     );

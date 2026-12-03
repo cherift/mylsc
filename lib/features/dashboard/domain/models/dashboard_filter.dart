@@ -41,23 +41,42 @@ class DashboardFilter {
     return selectedTruckIds!.contains(truckId);
   }
 
-  /// Vérifie si une date passe le filtre
+  /// Vérifie si une date passe le filtre (heures comprises)
   bool matchesDate(DateTime? dt) {
     if (dateRange == null || dt == null) return true;
-    final start = DateTime(
-      dateRange!.start.year,
-      dateRange!.start.month,
-      dateRange!.start.day,
-    );
-    final end = DateTime(
-      dateRange!.end.year,
-      dateRange!.end.month,
-      dateRange!.end.day,
-      23,
-      59,
-      59,
-    );
-    return !dt.isBefore(start) && !dt.isAfter(end);
+    return rangeContains(dateRange!, dt);
+  }
+
+  /// Plage avec heures : une fin à 00:00 (plage sans heure, ancien format ou
+  /// sélecteur de jours) couvre toute la journée, soit jusqu'à 23:59.
+  static DateTimeRange normalizeRange(DateTimeRange range) {
+    final end = range.end;
+    if (end.hour == 0 && end.minute == 0 && end.second == 0) {
+      return DateTimeRange(
+        start: range.start,
+        end: DateTime(end.year, end.month, end.day, 23, 59),
+      );
+    }
+    return range;
+  }
+
+  /// Début inclus, fin incluse à la minute près (23:59 couvre 23:59:59).
+  static bool rangeContains(DateTimeRange range, DateTime dt) {
+    final r = normalizeRange(range);
+    final endMinute = DateTime(r.end.year, r.end.month, r.end.day, r.end.hour, r.end.minute);
+    return !dt.isBefore(r.start) && dt.isBefore(endMinute.add(const Duration(minutes: 1)));
+  }
+
+  static String _two(int v) => v.toString().padLeft(2, '0');
+
+  /// `dd/MM/yyyy HH:mm`
+  static String formatDateTime(DateTime d) =>
+      '${_two(d.day)}/${_two(d.month)}/${d.year} ${_two(d.hour)}:${_two(d.minute)}';
+
+  /// Période affichée dans les en-têtes (`… → …`), heures comprises.
+  static String formatRange(DateTimeRange range) {
+    final r = normalizeRange(range);
+    return '${formatDateTime(r.start)} → ${formatDateTime(r.end)}';
   }
 
   /// Crée une copie avec des modifications

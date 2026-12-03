@@ -41,16 +41,53 @@ class AuthController extends StateNotifier<AsyncValue<UserModel?>> {
   AuthController(this._authRepository, this._sessionService)
       : super(const AsyncValue.loading()) {
     _initializeSession();
+    // Session Firebase perdue en cours d'utilisation (mot de passe changé,
+    // compte désactivé, jeton révoqué) : sans elle, toute requête Firestore est
+    // refusée (« permission-denied »). On déconnecte proprement plutôt que de
+    // laisser l'application ouverte sur un compte qui ne peut plus rien lire.
+    _authSubscription = _authRepository.authStateChanges.listen((firebaseUser) {
+      final appUser = state.valueOrNull;
+      if (firebaseUser == null && appUser != null) {
+        unawaited(signOut());
+      }
+    });
   }
 
   final AuthRepository _authRepository;
   final SessionService? _sessionService;
+  StreamSubscription<User?>? _authSubscription;
+
+  /// Délai maximal d'attente de la restauration de session Firebase Auth
+  /// (asynchrone sur le web : IndexedDB).
+  static const _authRestoreTimeout = Duration(seconds: 8);
+
+  @override
+  void dispose() {
+    _authSubscription?.cancel();
+    super.dispose();
+  }
+
+  /// Utilisateur Firebase Auth une fois la session restaurée (null si aucune).
+  Future<User?> _restoredFirebaseUser() async {
+    final current = _authRepository.currentUser;
+    if (current != null) return current;
+    try {
+      return await _authRepository.authStateChanges.first.timeout(_authRestoreTimeout);
+    } on TimeoutException {
+      return _authRepository.currentUser;
+    }
+  }
 
   /// Initialiser la session au démarrage.
   /// Priorité :
   ///  1. Session SharedPreferences (rememberMe = true) → rapide, hors ligne
   ///  2. Firebase Auth currentUser (persiste nativement sur web via IndexedDB)
   ///     → permet de rester connecté après rechargement de page même sans rememberMe
+  ///
+  /// Dans les deux cas, la session n'est restaurée que si Firebase Auth a un
+  /// utilisateur, et le même : une session SharedPreferences seule laissait
+  /// l'application « connectée » alors que Firestore refusait toutes les
+  /// lectures (`request.auth == null` → permission-denied).
   Future<void> _initializeSession() async {
     if (_sessionService == null) {
       // SharedPreferences pas encore disponible — sera relancé à sa disposition
@@ -58,17 +95,22 @@ class AuthController extends StateNotifier<AsyncValue<UserModel?>> {
       return;
     }
 
-    // 1. Essayer la session sauvegardée (rememberMe)
     final savedUser = await _sessionService.getSession();
+    final firebaseUser = await _restoredFirebaseUser();
+
+    // 1. Session sauvegardée (rememberMe), valable seulement avec la session
+    //    Firebase du même compte (Firebase Auth reste disponible hors ligne).
     if (savedUser != null) {
-      state = AsyncValue.data(savedUser);
-      unawaited(_verifyAccountStillActive(savedUser.id));
-      return;
+      if (firebaseUser != null && firebaseUser.uid == savedUser.id) {
+        state = AsyncValue.data(savedUser);
+        unawaited(_verifyAccountStillActive(savedUser.id));
+        return;
+      }
+      await _sessionService.clearSession();
     }
 
     // 2. Fallback : Firebase Auth a peut-être encore un utilisateur valide
     //    (cas typique : rechargement de page sur le web sans rememberMe)
-    final firebaseUser = _authRepository.currentUser;
     if (firebaseUser != null) {
       try {
         final profile = await _authRepository.getUserProfile(firebaseUser.uid);

@@ -1,0 +1,25 @@
+{
+  "name": "mylsc-functions",
+  "private": true,
+  "main": "lib/src/index.js",
+  "engines": {
+    "node": "24"
+  },
+  "scripts": {
+    "build": "tsc",
+    "build:watch": "tsc --watch",
+    "serve": "npm run build && firebase emulators:start --only functions,firestore",
+    "deploy": "firebase deploy --only functions",
+    "logs": "firebase functions:log",
+    "probe": "tsc && node lib/scripts/probe.js",
+    "test": "tsc && node lib/scripts/test_zones.js && node lib/scripts/test_status.js && node lib/scripts/test_share.js"
+  },
+  "dependencies": {
+    "firebase-admin": "^12.7.0",
+    "firebase-functions": "^6.1.0"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "typescript": "^5.6.3"
+  }
+}
