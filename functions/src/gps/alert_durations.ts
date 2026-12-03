@@ -22,6 +22,8 @@ const GIVE_UP_MS = 2 * 24 * 3600_000;
 /** Rattrapage des alertes antérieures à ce calcul (fenêtre des rapports). */
 const BACKFILL_WINDOW_MS = 35 * 24 * 3600_000;
 const PER_RUN = 300;
+/** Version du calcul : les alertes calculées avec une version antérieure sont recalculées. */
+export const DURATION_VERSION = 2;
 
 export type DurationStatus = "pending" | "done" | "none";
 
@@ -53,9 +55,21 @@ export function parseSpeedLimit(remark: unknown): number | null {
 }
 
 /**
+ * Instant où la vitesse franchit [limit] entre deux points (interpolation
+ * linéaire) : les points sont espacés d'environ une minute, l'interpolation
+ * donne une durée à la seconde près au lieu de « < 1 min ».
+ */
+export function crossingTime(a: TrackPt, b: TrackPt, limit: number): number {
+  if (a.s === b.s) return a.t;
+  const f = Math.min(1, Math.max(0, (limit - a.s) / (b.s - a.s)));
+  return Math.round(a.t + f * (b.t - a.t));
+}
+
+/**
  * Épisode d'excès de vitesse contenant l'alerte : point le plus proche de
  * l'heure de l'alerte (±3 min) au-dessus de la limite, étendu tant que les
- * points voisins restent au-dessus. `pending` si l'épisode peut encore durer.
+ * points voisins restent au-dessus ; début et fin estimés au franchissement
+ * de la limite avec les points voisins. `pending` si l'épisode peut encore durer.
  */
 export function overspeedEpisode(points: TrackPt[], alertMs: number, limit: number, now: number): Episode {
   const pts = [...points].sort((a, b) => a.t - b.t);
@@ -75,11 +89,14 @@ export function overspeedEpisode(points: TrackPt[], alertMs: number, limit: numb
   while (lo > 0 && pts[lo - 1].s > limit && pts[lo].t - pts[lo - 1].t <= MAX_GAP_MS) lo--;
   while (hi < pts.length - 1 && pts[hi + 1].s > limit && pts[hi + 1].t - pts[hi].t <= MAX_GAP_MS) hi++;
 
-  const end = pts[hi].t;
-  const stillRunning = hi === pts.length - 1 && now - end < MAX_GAP_MS;
+  const stillRunning = hi === pts.length - 1 && now - pts[hi].t < MAX_GAP_MS;
+  const before = lo > 0 && pts[lo].t - pts[lo - 1].t <= MAX_GAP_MS ? pts[lo - 1] : null;
+  const after = hi < pts.length - 1 && pts[hi + 1].t - pts[hi].t <= MAX_GAP_MS ? pts[hi + 1] : null;
+  const start = before ? crossingTime(before, pts[lo], limit) : pts[lo].t;
+  const end = after ? crossingTime(pts[hi], after, limit) : pts[hi].t;
   let maxSpeed = 0;
   for (let i = lo; i <= hi; i++) maxSpeed = Math.max(maxSpeed, pts[i].s);
-  return { status: stillRunning ? "pending" : "done", start: pts[lo].t, end, maxSpeed };
+  return { status: stillRunning ? "pending" : "done", start, end, maxSpeed };
 }
 
 /** Durée du passage en zone d'une alerte `zn_{visitId}_in|out`. */
@@ -100,10 +117,11 @@ export function visitIdOf(alertId: string): string | null {
 
 function patchFor(ep: Episode): Record<string, unknown> {
   if (ep.status !== "done" || ep.start === undefined || ep.end === undefined) {
-    return { durationStatus: ep.status, durationSec: null };
+    return { durationStatus: ep.status, durationSec: null, durationVersion: DURATION_VERSION };
   }
   return {
     durationStatus: "done",
+    durationVersion: DURATION_VERSION,
     durationSec: Math.max(0, Math.round((ep.end - ep.start) / 1000)),
     episodeStart: Timestamp.fromMillis(ep.start),
     episodeEnd: Timestamp.fromMillis(ep.end),
@@ -119,7 +137,8 @@ export async function computeAlertDurations(db: Firestore, now = Date.now()): Pr
   const alerts = db.collection(COL.alerts);
   const pending = await alerts.where("durationStatus", "==", "pending").limit(PER_RUN).get();
 
-  const cursorRef = db.collection(COL.config).doc("alert_durations");
+  // Curseur par version : un nouveau calcul repasse sur les 35 derniers jours.
+  const cursorRef = db.collection(COL.config).doc(`alert_durations_v${DURATION_VERSION}`);
   const cursorSnap = await cursorRef.get();
   const backfillDone = cursorSnap.get("backfillDone") === true;
   let backfill: QueryDocumentSnapshot[] = [];
@@ -131,7 +150,9 @@ export async function computeAlertDurations(db: Firestore, now = Date.now()): Pr
       .orderBy("time", "desc")
       .limit(PER_RUN)
       .get();
-    backfill = page.docs.filter((d) => d.get("durationStatus") === undefined);
+    backfill = page.docs.filter(
+      (d) => d.get("durationVersion") !== DURATION_VERSION && d.get("durationStatus") !== "pending",
+    );
     const last = page.docs[page.docs.length - 1];
     await cursorRef.set(
       page.size < PER_RUN

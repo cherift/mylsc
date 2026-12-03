@@ -26,6 +26,7 @@ import 'package:fleet_manager/features/gps/presentation/screens/gps_share_editor
 import 'package:fleet_manager/features/gps/presentation/screens/gps_shared_tracking_screen.dart';
 import 'package:fleet_manager/features/gps/presentation/screens/gps_tracking_screen.dart';
 import 'package:fleet_manager/features/gps/presentation/widgets/gps_alerts_view.dart';
+import 'package:fleet_manager/features/gps/presentation/widgets/gps_format.dart';
 import 'package:fleet_manager/features/gps/presentation/widgets/gps_shares_view.dart';
 import 'package:fleet_manager/features/gps/presentation/widgets/gps_stats_view.dart';
 import 'package:fleet_manager/features/gps/presentation/widgets/gps_vehicle_list.dart';
@@ -208,8 +209,8 @@ GpsStatsReport _report(GpsStatsQuery query) {
           carId: devices[5].carId,
           speed: k == 0 ? 78 : 72,
           remark: '60',
-          // Durée calculée par le serveur : 4 min pour l'excès le plus rapide
-          durationSec: k == 0 ? 240 : 90,
+          // Durée calculée par le serveur (1 min 47 s pour l'excès le plus rapide)
+          durationSec: k == 0 ? 107 : 90,
           durationStatus: 'done',
         ),
       GpsAlertModel(
@@ -481,7 +482,6 @@ void main() {
         expect(find.text('105 BL-3105-02'), findsOneWidget);
         expect(find.text('Vitesse max (km/h)'), findsWidgets);
         expect(find.textContaining('78 km/h'), findsWidgets); // vitesse max des excès de la balise 105
-        expect(find.textContaining('4 min'), findsWidgets); // durée de cet excès
 
         await tester.ensureVisible(find.text('Kilométrage par jour'));
         await tester.pump();
@@ -545,6 +545,7 @@ void main() {
         }
         expect(find.text('Voir le trajet'), findsOneWidget);
         expect(find.textContaining('limite 60 km/h'), findsWidgets);
+        expect(find.textContaining('Durée 1 min 47 s'), findsWidgets); // durée exacte de l'excès
         expect(tester.takeException(), isNull);
       });
     }
@@ -567,11 +568,12 @@ void main() {
       expect(report.alertCategories.first, (GpsAlertCategory.overspeed, 3));
       final fastest = report.rows.firstWhere((r) => r.device.carId == report.devices[5].carId);
       expect(fastest.maxOverSpeed, 78);
-      expect(fastest.maxOverSpeedDuration, const Duration(minutes: 4), reason: 'durée de l\'excès le plus rapide');
       expect(report.rows.first.maxOverSpeed, isNull);
-      expect(report.rows.first.maxOverSpeedDuration, isNull);
       expect(report.maxOverSpeed, 78);
-      expect(report.maxOverSpeedDuration, const Duration(minutes: 4));
+      expect(GpsFormat.preciseDuration(const Duration(seconds: 45)), '45 s');
+      expect(GpsFormat.preciseDuration(const Duration(seconds: 200)), '3 min 20 s');
+      expect(GpsFormat.preciseDuration(const Duration(minutes: 4)), '4 min');
+      expect(GpsFormat.preciseDuration(const Duration(minutes: 65)), '1 h 05 min');
       expect(GpsDailyStatModel.dayKey(DateTime.utc(2026, 3, 7)), '20260307');
       expect(GpsDailyStatModel.parseDayKey('20260307'), DateTime.utc(2026, 3, 7));
       expect(GpsDailyStatModel.parseDayKey('2026'), isNull);

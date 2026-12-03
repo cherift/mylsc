@@ -74,6 +74,14 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
         label: l10n.translate('dashboard.home'),
         pageIndex: 0,
       ),
+      // Suivi GPS juste après le tableau de bord (superviseur flotte : limité
+      // aux camions de ses flottes, gpsFleetScopeProvider)
+      if (user.hasPermission(Permission.viewGpsTracking))
+        _NavItem(
+          icon: Iconsax.location,
+          label: l10n.translate('dashboard.gpsTracking'),
+          pageIndex: 3,
+        ),
     ];
 
     if (!isSupervisorFlotte) {
@@ -103,12 +111,6 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
           label: l10n.translate('dashboard.drivers'),
           pageIndex: 2,
         ),
-        if (user.hasPermission(Permission.viewGpsTracking))
-          _NavItem(
-            icon: Iconsax.location,
-            label: l10n.translate('dashboard.gpsTracking'),
-            pageIndex: 3,
-          ),
         _NavItem(
           icon: Iconsax.people,
           label: l10n.translate('management.title'),
@@ -125,13 +127,6 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
           pageIndex: 7,
           onTapExtra: () => setState(() => _fleetSupervisorKey++),
         ),
-        // Suivi GPS limité aux camions de ses flottes (gpsFleetScopeProvider)
-        if (user.hasPermission(Permission.viewGpsTracking))
-          _NavItem(
-            icon: Iconsax.location,
-            label: l10n.translate('dashboard.gpsTracking'),
-            pageIndex: 3,
-          ),
         _NavItem(
           icon: Iconsax.chart_square,
           label: l10n.translate('statistics.title'),

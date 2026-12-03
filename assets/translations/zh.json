@@ -1567,7 +1567,6 @@
         "label": "详情",
         "speed": "速度（公里/小时）",
         "read": "已读",
-        "maxSpeedDuration": "最高超速持续时间",
         "duration": "持续时间"
       },
       "alertsView": "报警",

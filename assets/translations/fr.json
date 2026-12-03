@@ -1609,7 +1609,6 @@
         "label": "Détail",
         "speed": "Vitesse (km/h)",
         "read": "Lue",
-        "maxSpeedDuration": "Durée excès max",
         "duration": "Durée"
       },
       "alertsView": "Alertes",
