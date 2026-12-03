@@ -1360,6 +1360,12 @@ class _CreateTruckDialogState extends ConsumerState<CreateTruckDialog> {
         return l10n.translate('trucks.types.citerne');
       case TruckType.frigorifique:
         return l10n.translate('trucks.types.frigorifique');
+      case TruckType.pickup:
+        return l10n.translate('trucks.types.pickup');
+      case TruckType.machine:
+        return l10n.translate('trucks.types.machine');
+      case TruckType.generateur:
+        return l10n.translate('trucks.types.generateur');
     }
   }
 

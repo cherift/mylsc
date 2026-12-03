@@ -306,7 +306,10 @@
       "benne": "Tipper",
       "plateau": "Flatbed",
       "citerne": "Tanker",
-      "frigorifique": "Refrigerated"
+      "frigorifique": "Refrigerated",
+      "pickup": "Pickup",
+      "machine": "Machine",
+      "generateur": "Generator"
     },
     "customizeColumns": {
       "title": "Customize columns",
@@ -343,7 +346,7 @@
         "required": "This field is required",
         "yearInvalid": "Year must be between 1900 and {year}",
         "kmInvalid": "Initial mileage cannot exceed current mileage",
-        "poidsAVideInvalid": "Invalid empty weight (between 1,000 and 60,000 kg)"
+        "poidsAVideInvalid": "Invalid empty weight (between 100 and 60,000 kg)"
       },
       "success": "Truck created successfully!",
       "error": "Error creating truck"
@@ -1391,7 +1394,9 @@
       "markError": "Could not mark alerts",
       "showOnMap": "Show on map",
       "empty": "No alerts for these filters.",
-      "limit": "limit"
+      "limit": "limit",
+      "duration": "Duration",
+      "durationOngoing": "ongoing"
     },
     "total": "Total",
     "searchHint": "Plate, fleet no., IMEI, driver…",
@@ -1562,7 +1567,9 @@
         "type": "Type",
         "label": "Details",
         "speed": "Speed (km/h)",
-        "read": "Read"
+        "read": "Read",
+        "maxSpeedDuration": "Max overspeed duration",
+        "duration": "Duration"
       },
       "alertsView": "Alerts",
       "alertsDetail": "Alert details",
@@ -1697,6 +1704,7 @@
         "sessionExpired": "Your session has expired: enter the password again.",
         "network": "Unable to connect right now. Retrying automatically."
       }
-    }
+    },
+    "loadingPositions": "Loading positions…"
   }
 }

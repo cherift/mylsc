@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/i18n/app_localizations.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../fuel/presentation/widgets/fuel_request_detail_sheet.dart';
+import '../../../auth/domain/models/role.dart';
 import '../../../auth/presentation/providers/auth_providers.dart';
 import '../../../fuel/data/repositories/fuel_request_repository.dart';
 import '../../../fuel/domain/models/fuel_request_model.dart';
@@ -366,6 +367,8 @@ class _TrucksTabState extends ConsumerState<_TrucksTab> {
                   ),
               ],
             ),
+            // Superviseur flotte : pas d'ajout de véhicule ni de chauffeur.
+            if (ref.watch(authControllerProvider).valueOrNull?.userRole != UserRole.superviseurFlotte)
             Positioned(
               bottom: trucks.isNotEmpty && totalPages > 1 ? 84 : 20,
               right: 16,
@@ -685,6 +688,8 @@ class _DriversTabState extends ConsumerState<_DriversTab> {
                   ),
               ],
             ),
+            // Superviseur flotte : pas d'ajout de véhicule ni de chauffeur.
+            if (ref.watch(authControllerProvider).valueOrNull?.userRole != UserRole.superviseurFlotte)
             Positioned(
               bottom: drivers.isNotEmpty && totalPages > 1 ? 84 : 20,
               right: 16,

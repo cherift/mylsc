@@ -18,7 +18,7 @@ import 'gps_stats_export.dart';
 
 enum _StatsView { overview, daily, alerts }
 
-enum _SortColumn { vehicle, fleet, date, km, overSpeed, maxSpeed, stops }
+enum _SortColumn { vehicle, fleet, date, km, overSpeed, maxSpeed, maxSpeedDuration, stops }
 
 /// Ligne affichée (vue d'ensemble : une par balise ; par jour : une par balise et par jour).
 class _Row {
@@ -30,6 +30,7 @@ class _Row {
     required this.hasData,
     required this.provisional,
     this.maxSpeed,
+    this.maxSpeedDuration,
     this.day,
   });
 
@@ -40,6 +41,9 @@ class _Row {
 
   /// Vitesse maximale des excès (km/h), d'après les alarmes reçues.
   final double? maxSpeed;
+
+  /// Durée de l'excès de vitesse le plus rapide (calculée par le serveur).
+  final Duration? maxSpeedDuration;
   final int stops;
   final bool hasData;
   final bool provisional;
@@ -185,6 +189,7 @@ class _GpsStatsViewState extends ConsumerState<GpsStatsView> {
               km: r.km,
               overSpeed: r.overSpeedCount,
               maxSpeed: r.maxOverSpeed,
+              maxSpeedDuration: r.maxOverSpeedDuration,
               stops: r.stopCount,
               hasData: r.hasData,
               provisional: r.provisional,
@@ -201,6 +206,7 @@ class _GpsStatsViewState extends ConsumerState<GpsStatsView> {
               km: s.km ?? 0,
               overSpeed: s.overSpeedCount ?? 0,
               maxSpeed: report.maxOverSpeedOn(s.carId, s.day),
+              maxSpeedDuration: report.maxOverSpeedDurationOn(s.carId, s.day),
               stops: s.stopCount ?? 0,
               hasData: true,
               provisional: s.isProvisional,
@@ -216,6 +222,8 @@ class _GpsStatsViewState extends ConsumerState<GpsStatsView> {
         _SortColumn.km => a.km.compareTo(b.km),
         _SortColumn.overSpeed => a.overSpeed.compareTo(b.overSpeed),
         _SortColumn.maxSpeed => (a.maxSpeed ?? -1).compareTo(b.maxSpeed ?? -1),
+        _SortColumn.maxSpeedDuration =>
+          (a.maxSpeedDuration?.inSeconds ?? -1).compareTo(b.maxSpeedDuration?.inSeconds ?? -1),
         _SortColumn.stops => a.stops.compareTo(b.stops),
       };
       if (c != 0) return _ascending ? c : -c;
@@ -292,10 +300,16 @@ class _GpsStatsViewState extends ConsumerState<GpsStatsView> {
       l10n.translate('gps.stats.col.distance'),
       l10n.translate('gps.stats.col.overSpeed'),
       l10n.translate('gps.stats.col.maxSpeed'),
+      l10n.translate('gps.stats.col.maxSpeedDuration'),
       l10n.translate('gps.stats.col.stops'),
     ];
     String speed(double? v) => v == null ? '' : '${v.round()}';
-    final maxSpeed = rows.fold<double?>(null, (m, r) => r.maxSpeed != null && (m == null || r.maxSpeed! > m) ? r.maxSpeed : m);
+    String duration(Duration? d) => d == null ? '' : GpsFormat.duration(d);
+    _Row? fastest;
+    for (final r in rows) {
+      if (r.maxSpeed != null && (fastest == null || r.maxSpeed! > fastest.maxSpeed!)) fastest = r;
+    }
+    final maxSpeed = fastest?.maxSpeed;
     final data = [
       for (var i = 0; i < rows.length; i++)
         [
@@ -306,6 +320,7 @@ class _GpsStatsViewState extends ConsumerState<GpsStatsView> {
           rows[i].km.toStringAsFixed(2),
           '${rows[i].overSpeed}',
           speed(rows[i].maxSpeed),
+          duration(rows[i].maxSpeedDuration),
           '${rows[i].stops}',
         ],
     ];
@@ -317,6 +332,7 @@ class _GpsStatsViewState extends ConsumerState<GpsStatsView> {
       rows.fold(0.0, (s, r) => s + r.km).toStringAsFixed(2),
       '${rows.fold(0, (s, r) => s + r.overSpeed)}',
       speed(maxSpeed),
+      duration(fastest?.maxSpeedDuration),
       '${rows.fold(0, (s, r) => s + r.stops)}',
     ];
     final table = GpsStatsTable(
@@ -742,6 +758,7 @@ class _GpsStatsViewState extends ConsumerState<GpsStatsView> {
                 header('gps.stats.col.distance', _SortColumn.km, end: true),
                 header('gps.stats.col.overSpeed', _SortColumn.overSpeed, end: true),
                 header('gps.stats.col.maxSpeed', _SortColumn.maxSpeed, end: true),
+                header('gps.stats.col.maxSpeedDuration', _SortColumn.maxSpeedDuration, end: true),
                 header('gps.stats.col.stops', _SortColumn.stops, end: true),
               ],
             ),
@@ -802,6 +819,7 @@ class _GpsStatsViewState extends ConsumerState<GpsStatsView> {
                           highlight: rows[i].overSpeed > 0 ? AppColors.warning : null),
                       _numberCell(rows[i].maxSpeed == null ? '—' : GpsFormat.speed(rows[i].maxSpeed!),
                           highlight: rows[i].maxSpeed != null ? AppColors.error : null),
+                      _numberCell(_durationText(rows[i].maxSpeedDuration, rows[i].maxSpeed != null)),
                       _numberCell(rows[i].hasData ? '${rows[i].stops}' : '—'),
                     ],
                   ),
@@ -811,6 +829,12 @@ class _GpsStatsViewState extends ConsumerState<GpsStatsView> {
         ],
       ),
     );
+  }
+
+  /// Durée d'un excès : « 4 min », « … » si pas encore calculée, « — » sans excès.
+  String _durationText(Duration? d, bool hasOverspeed) {
+    if (!hasOverspeed) return '—';
+    return d == null ? '…' : GpsFormat.duration(d);
   }
 
   Widget _numberCell(String text, {Color? highlight}) => Expanded(
@@ -892,7 +916,11 @@ class _GpsStatsViewState extends ConsumerState<GpsStatsView> {
                     ),
                     metric(
                       l10n.translate('gps.stats.col.maxSpeed'),
-                      row.maxSpeed == null ? '—' : GpsFormat.speed(row.maxSpeed!),
+                      row.maxSpeed == null
+                          ? '—'
+                          : row.maxSpeedDuration == null
+                              ? GpsFormat.speed(row.maxSpeed!)
+                              : '${GpsFormat.speed(row.maxSpeed!)} · ${GpsFormat.duration(row.maxSpeedDuration!)}',
                       color: row.maxSpeed != null ? AppColors.error : null,
                     ),
                     metric(l10n.translate('gps.stats.col.stops'), row.hasData ? '${row.stops}' : '—'),

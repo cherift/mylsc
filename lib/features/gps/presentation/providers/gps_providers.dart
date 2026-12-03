@@ -313,6 +313,11 @@ final gpsShareRepositoryProvider = Provider<GpsShareRepository>((ref) => GpsShar
 
 /// Partage du suivi avec une équipe externe : réservé à la direction (règle
 /// `gps_shares` et contrôle du callable `manageGpsShare`).
+/// Onglet « Zones » du suivi : masqué pour le superviseur flotte.
+final gpsShowZonesTabProvider = Provider<bool>((ref) {
+  return ref.watch(authControllerProvider).valueOrNull?.userRole != UserRole.superviseurFlotte;
+});
+
 final gpsCanShareProvider = Provider<bool>((ref) {
   return ref.watch(authControllerProvider).valueOrNull?.userRole == UserRole.direction;
 });

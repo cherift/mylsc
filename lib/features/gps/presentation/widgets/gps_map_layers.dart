@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:iconsax/iconsax.dart';
 import 'package:latlong2/latlong.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../../core/i18n/app_localizations.dart';
 import '../../../../core/theme/app_theme.dart';
@@ -34,13 +35,17 @@ const _esriRoads =
     'https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Transportation/MapServer/tile/{z}/{y}/{x}';
 
 /// Couches de tuiles du style choisi (fond + éventuelles surcouches de libellés).
+///
+/// Les surcouches (routes, libellés) n'anticipent pas de tuiles hors écran
+/// (`panBuffer: 0`) : au premier affichage, seules les tuiles visibles sont
+/// demandées, ce qui accélère l'apparition de la carte.
 List<Widget> gpsTileLayers(GpsMapStyle style) {
   switch (style) {
     case GpsMapStyle.hybrid:
       return [
         TileLayer(urlTemplate: _esriImagery, userAgentPackageName: _userAgent, maxNativeZoom: 18),
-        TileLayer(urlTemplate: _esriRoads, userAgentPackageName: _userAgent, maxNativeZoom: 18),
-        TileLayer(urlTemplate: _esriPlaces, userAgentPackageName: _userAgent, maxNativeZoom: 18),
+        TileLayer(urlTemplate: _esriRoads, userAgentPackageName: _userAgent, maxNativeZoom: 18, panBuffer: 0),
+        TileLayer(urlTemplate: _esriPlaces, userAgentPackageName: _userAgent, maxNativeZoom: 18, panBuffer: 0),
       ];
     case GpsMapStyle.satellite:
       return [
@@ -61,6 +66,95 @@ List<Widget> gpsTileLayers(GpsMapStyle style) {
           maxNativeZoom: 17,
         ),
       ];
+  }
+}
+
+/// Couches de tuiles gardées tant que le style ne change pas.
+///
+/// Une nouvelle [TileLayer] à chaque reconstruction (minuteur, nouvelles
+/// positions chaque minute) recrée son fournisseur de tuiles et son client
+/// HTTP ; les garder évite ce travail et les rechargements.
+class GpsTileLayersMemo {
+  GpsMapStyle? _style;
+  List<Widget> _layers = const [];
+
+  List<Widget> of(GpsMapStyle style) {
+    if (style != _style) {
+      _style = style;
+      _layers = gpsTileLayers(style);
+    }
+    return _layers;
+  }
+}
+
+/// Dernière vue de la carte et fond choisi, mémorisés (session + navigateur)
+/// pour rouvrir la carte directement au bon endroit, sans recadrage.
+class GpsMapMemory {
+  GpsMapMemory._();
+
+  static const _keyLat = 'gps_map_lat';
+  static const _keyLon = 'gps_map_lon';
+  static const _keyZoom = 'gps_map_zoom';
+  static const _keyStyle = 'gps_map_style';
+
+  static LatLng? center;
+  static double? zoom;
+  static GpsMapStyle? style;
+  static Future<void>? _loading;
+
+  static bool get hasCamera => center != null && zoom != null;
+
+  /// Préférences déjà lues dans cette session.
+  static bool get isLoaded => _loadDone;
+  static bool _loadDone = false;
+
+  /// Lit les préférences une seule fois par session (immédiat ensuite).
+  static Future<void> load() => _loading ??= _load();
+
+  static Future<void> _load() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final lat = prefs.getDouble(_keyLat);
+      final lon = prefs.getDouble(_keyLon);
+      final z = prefs.getDouble(_keyZoom);
+      if (lat != null && lon != null && z != null && lat.abs() <= 90 && lon.abs() <= 180) {
+        center = LatLng(lat, lon);
+        zoom = z.clamp(3, 19).toDouble();
+      }
+      final st = prefs.getString(_keyStyle);
+      style = GpsMapStyle.values.where((s) => s.value == st).firstOrNull;
+    } catch (_) {
+      // Stockage indisponible (navigation privée…) : valeurs par défaut.
+    } finally {
+      _loadDone = true;
+    }
+  }
+
+  /// Mémorise la vue pendant la session (à chaque mouvement de la carte).
+  static void rememberCamera(LatLng c, double z) {
+    center = c;
+    zoom = z;
+  }
+
+  /// Enregistre la vue dans le navigateur (fin de déplacement ou de zoom).
+  static Future<void> persistCamera() async {
+    final c = center;
+    final z = zoom;
+    if (c == null || z == null) return;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setDouble(_keyLat, c.latitude);
+      await prefs.setDouble(_keyLon, c.longitude);
+      await prefs.setDouble(_keyZoom, z);
+    } catch (_) {}
+  }
+
+  static Future<void> saveStyle(GpsMapStyle s) async {
+    style = s;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(_keyStyle, s.value);
+    } catch (_) {}
   }
 }
 

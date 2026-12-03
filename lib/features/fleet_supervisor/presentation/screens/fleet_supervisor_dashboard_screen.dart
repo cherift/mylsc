@@ -13,6 +13,7 @@ import '../../../../core/i18n/app_localizations.dart';
 import '../../../../core/utils/extensions.dart';
 import '../../../../core/widgets/user_avatar_widget.dart';
 import '../../../auth/presentation/providers/auth_providers.dart';
+import '../../../auth/domain/models/role.dart' as auth_role;
 import '../../../inspection/presentation/widgets/inspection_form_widget.dart';
 import '../../../shifts/presentation/widgets/shift_start_widget.dart';
 import '../../../shifts/presentation/providers/shift_providers.dart';
@@ -818,6 +819,11 @@ class _FleetSupervisorDashboardScreenState
 
   // ── Véhicules ──
 
+  /// Ajout de véhicules / chauffeurs à la flotte : réservé au gestionnaire
+  /// (le superviseur flotte n'a pas le bouton).
+  bool get _canAddToFleet =>
+      ref.watch(authControllerProvider).valueOrNull?.userRole != auth_role.UserRole.superviseurFlotte;
+
   Widget _buildTrucksContent() {
     final l10n = AppLocalizations.of(context);
     final trucksAsync = ref.watch(fleetTrucksProvider(_selectedFleet!.id));
@@ -1019,7 +1025,10 @@ class _FleetSupervisorDashboardScreenState
           ),
         ],
       ),
-      floatingActionButton: FloatingActionButton(
+      // Superviseur flotte : pas d'ajout de véhicule ni de chauffeur à la flotte.
+      floatingActionButton: !_canAddToFleet
+          ? null
+          : FloatingActionButton(
         backgroundColor: AppColors.primary,
         onPressed: () => showDialog<bool>(
           context: context,
@@ -1170,7 +1179,10 @@ class _FleetSupervisorDashboardScreenState
               style: const TextStyle(color: AppColors.error)),
         ),
       ),
-      floatingActionButton: FloatingActionButton(
+      // Superviseur flotte : pas d'ajout de véhicule ni de chauffeur à la flotte.
+      floatingActionButton: !_canAddToFleet
+          ? null
+          : FloatingActionButton(
         backgroundColor: AppColors.primary,
         tooltip: l10n.translate('fleet.assignDriver'),
         onPressed: () => showDialog<bool>(

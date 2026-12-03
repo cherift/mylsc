@@ -31,22 +31,40 @@ class GpsLiveView extends ConsumerStatefulWidget {
   ConsumerState<GpsLiveView> createState() => _GpsLiveViewState();
 }
 
-class _GpsLiveViewState extends ConsumerState<GpsLiveView> {
+class _GpsLiveViewState extends ConsumerState<GpsLiveView> with AutomaticKeepAliveClientMixin {
   final _map = MapController();
+  final _tiles = GpsTileLayersMemo();
   final _search = TextEditingController();
   Timer? _ticker;
 
   String? _selectedCarId;
   GpsVehicleStatus? _statusFilter;
   String _query = '';
-  GpsMapStyle _style = GpsMapStyle.hybrid;
+  GpsMapStyle _style = GpsMapMemory.style ?? GpsMapStyle.hybrid;
   bool _showLabels = true;
   bool _mapReady = false;
   bool _initialFitDone = false;
 
+  /// Préférences de carte lues (vue et fond) : la carte s'ouvre directement
+  /// sur la dernière vue, sans passer par la vue par défaut puis un recadrage.
+  bool _memoryReady = GpsMapMemory.isLoaded;
+
+  /// La carte reste en mémoire quand on change d'onglet (pas de rechargement).
+  @override
+  bool get wantKeepAlive => true;
+
   @override
   void initState() {
     super.initState();
+    if (!_memoryReady) {
+      GpsMapMemory.load().whenComplete(() {
+        if (!mounted) return;
+        setState(() {
+          _memoryReady = true;
+          _style = GpsMapMemory.style ?? _style;
+        });
+      });
+    }
     // Rafraîchit les « il y a … » et l'indicateur de fraîcheur.
     _ticker = Timer.periodic(const Duration(seconds: 30), (_) {
       if (mounted) setState(() {});
@@ -99,33 +117,38 @@ class _GpsLiveViewState extends ConsumerState<GpsLiveView> {
 
   @override
   Widget build(BuildContext context) {
+    super.build(context);
     final l10n = AppLocalizations.of(context);
     final devicesAsync = ref.watch(gpsDevicesProvider);
 
-    return devicesAsync.when(
-      loading: () => const Center(child: CircularProgressIndicator()),
-      error: (e, _) => Center(
-        child: Text('${l10n.translate('gps.loadError')}\n$e', textAlign: TextAlign.center),
-      ),
-      data: (devices) {
-        if (devices.isEmpty) return const _NoDataState();
+    if (devicesAsync.hasError && !devicesAsync.hasValue) {
+      return Center(
+        child: Text('${l10n.translate('gps.loadError')}\n${devicesAsync.error}', textAlign: TextAlign.center),
+      );
+    }
+    // La carte s'affiche tout de suite (les tuiles se chargent en parallèle
+    // des positions) ; les camions apparaissent dès la première réponse.
+    final loading = !devicesAsync.hasValue;
+    final devices = devicesAsync.valueOrNull ?? const <GpsDeviceModel>[];
+    if (!loading && devices.isEmpty) return const _NoDataState();
 
-        final filtered = _filtered(devices);
-        final selected = devices.where((d) => d.carId == _selectedCarId).firstOrNull;
+    final filtered = _filtered(devices);
+    final selected = devices.where((d) => d.carId == _selectedCarId).firstOrNull;
 
-        if (!_initialFitDone && _mapReady) {
-          _initialFitDone = true;
-          WidgetsBinding.instance.addPostFrameCallback((_) => _fitAll(devices));
-        }
+    // Premier cadrage sur les camions, seulement sans vue mémorisée.
+    if (!_initialFitDone && _mapReady && !loading) {
+      _initialFitDone = true;
+      if (!GpsMapMemory.hasCamera) {
+        WidgetsBinding.instance.addPostFrameCallback((_) => _fitAll(devices));
+      }
+    }
 
-        return LayoutBuilder(
-          builder: (context, constraints) {
-            final wide = constraints.maxWidth >= AppConstants.mobileBreakpoint;
-            return wide
-                ? _buildWide(context, devices, filtered, selected, constraints.maxWidth)
-                : _buildMobile(context, devices, filtered, selected);
-          },
-        );
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final wide = constraints.maxWidth >= AppConstants.mobileBreakpoint;
+        return wide
+            ? _buildWide(context, devices, filtered, selected, constraints.maxWidth, loading: loading)
+            : _buildMobile(context, devices, filtered, selected, loading: loading);
       },
     );
   }
@@ -137,8 +160,9 @@ class _GpsLiveViewState extends ConsumerState<GpsLiveView> {
     List<GpsDeviceModel> all,
     List<GpsDeviceModel> filtered,
     GpsDeviceModel? selected,
-    double width,
-  ) {
+    double width, {
+    required bool loading,
+  }) {
     final sidebarWidth = width >= AppConstants.desktopBreakpoint ? 380.0 : 320.0;
     final panelWidth = width >= AppConstants.desktopBreakpoint ? 380.0 : 340.0;
 
@@ -176,7 +200,7 @@ class _GpsLiveViewState extends ConsumerState<GpsLiveView> {
         Expanded(
           child: Stack(
             children: [
-              _buildMap(filtered, selected),
+              _buildMap(filtered, selected, loading: loading),
               Positioned(
                 top: 14,
                 right: selected == null ? 14 : panelWidth + 28,
@@ -210,11 +234,12 @@ class _GpsLiveViewState extends ConsumerState<GpsLiveView> {
     BuildContext context,
     List<GpsDeviceModel> all,
     List<GpsDeviceModel> filtered,
-    GpsDeviceModel? selected,
-  ) {
+    GpsDeviceModel? selected, {
+    required bool loading,
+  }) {
     return Stack(
       children: [
-        _buildMap(filtered, selected),
+        _buildMap(filtered, selected, loading: loading),
         Positioned(
           top: 10,
           left: 12,
@@ -291,44 +316,62 @@ class _GpsLiveViewState extends ConsumerState<GpsLiveView> {
 
   // ─── Carte ─────────────────────────────────────────────────────────────────
 
-  Widget _buildMap(List<GpsDeviceModel> devices, GpsDeviceModel? selected) {
+  Widget _buildMap(List<GpsDeviceModel> devices, GpsDeviceModel? selected, {required bool loading}) {
+    // Vue mémorisée pas encore lue (quelques millisecondes au premier
+    // affichage) : on attend pour ne pas charger les tuiles de la vue par défaut.
+    if (!_memoryReady) return const ColoredBox(color: AppColors.background, child: SizedBox.expand());
+
     final positioned = devices.where((d) => d.hasPosition).toList();
     // Le camion sélectionné est dessiné en dernier (au-dessus des autres).
     positioned.sort((a, b) => (a.carId == _selectedCarId ? 1 : 0) - (b.carId == _selectedCarId ? 1 : 0));
 
-    return FlutterMap(
-      mapController: _map,
-      options: MapOptions(
-        initialCenter: gpsDefaultCenter,
-        initialZoom: gpsDefaultZoom,
-        minZoom: 3,
-        maxZoom: 19,
-        backgroundColor: AppColors.background,
-        interactionOptions: const InteractionOptions(
-          flags: InteractiveFlag.all & ~InteractiveFlag.rotate,
-        ),
-        onMapReady: () => setState(() => _mapReady = true),
-        onTap: (_, __) {
-          if (_selectedCarId != null) setState(() => _selectedCarId = null);
-        },
-      ),
+    return Stack(
       children: [
-        if (ref.watch(gpsMapTilesEnabledProvider)) ...gpsTileLayers(_style),
-        if (ref.watch(gpsShowZonesProvider))
-          ...gpsZoneLayers(ref.watch(gpsZonesProvider).valueOrNull ?? const [], showLabels: _showLabels),
-        MarkerLayer(
-          markers: [
-            for (final d in positioned)
-              gpsTruckMarker(
-                device: d,
-                point: d.position!,
-                selected: d.carId == _selectedCarId,
-                showLabel: _showLabels,
-                onTap: () => _select(d, move: false),
-              ),
+        FlutterMap(
+          mapController: _map,
+          options: MapOptions(
+            initialCenter: GpsMapMemory.center ?? gpsDefaultCenter,
+            initialZoom: GpsMapMemory.zoom ?? gpsDefaultZoom,
+            minZoom: 3,
+            maxZoom: 19,
+            backgroundColor: AppColors.background,
+            interactionOptions: const InteractionOptions(
+              flags: InteractiveFlag.all & ~InteractiveFlag.rotate,
+            ),
+            onMapReady: () => setState(() => _mapReady = true),
+            onPositionChanged: (camera, _) => GpsMapMemory.rememberCamera(camera.center, camera.zoom),
+            onMapEvent: (event) {
+              final settled = event is MapEventMoveEnd ||
+                  event is MapEventFlingAnimationEnd ||
+                  event is MapEventDoubleTapZoomEnd ||
+                  event is MapEventScrollWheelZoom ||
+                  (event is MapEventMove && event.source == MapEventSource.mapController);
+              if (settled) unawaited(GpsMapMemory.persistCamera());
+            },
+            onTap: (_, __) {
+              if (_selectedCarId != null) setState(() => _selectedCarId = null);
+            },
+          ),
+          children: [
+            if (ref.watch(gpsMapTilesEnabledProvider)) ..._tiles.of(_style),
+            if (ref.watch(gpsShowZonesProvider))
+              ...gpsZoneLayers(ref.watch(gpsZonesProvider).valueOrNull ?? const [], showLabels: _showLabels),
+            MarkerLayer(
+              markers: [
+                for (final d in positioned)
+                  gpsTruckMarker(
+                    device: d,
+                    point: d.position!,
+                    selected: d.carId == _selectedCarId,
+                    showLabel: _showLabels,
+                    onTap: () => _select(d, move: false),
+                  ),
+              ],
+            ),
+            GpsMapAttribution(style: _style),
           ],
         ),
-        GpsMapAttribution(style: _style),
+        if (loading) const Align(alignment: Alignment.bottomCenter, child: _LoadingChip()),
       ],
     );
   }
@@ -338,7 +381,13 @@ class _GpsLiveViewState extends ConsumerState<GpsLiveView> {
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        GpsMapStyleButton(style: _style, onChanged: (s) => setState(() => _style = s)),
+        GpsMapStyleButton(
+          style: _style,
+          onChanged: (s) {
+            setState(() => _style = s);
+            unawaited(GpsMapMemory.saveStyle(s));
+          },
+        ),
         const SizedBox(height: 8),
         GpsMapButton(
           icon: Iconsax.tag,
@@ -468,6 +517,34 @@ class _FloatingCard extends StatelessWidget {
 }
 
 /// Aucune balise dans Firestore : la synchronisation n'a pas encore tourné.
+/// Pastille « Chargement des positions… » posée sur la carte.
+class _LoadingChip extends StatelessWidget {
+  const _LoadingChip();
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    return Container(
+      margin: const EdgeInsets.only(bottom: 28),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+      decoration: BoxDecoration(
+        color: AppColors.surface.withValues(alpha: 0.95),
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: AppColors.surfaceBorder),
+        boxShadow: const [BoxShadow(color: Colors.black38, blurRadius: 10)],
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2)),
+          const SizedBox(width: 10),
+          Text(l10n.translate('gps.loadingPositions'), style: const TextStyle(fontSize: 12.5)),
+        ],
+      ),
+    );
+  }
+}
+
 class _NoDataState extends StatelessWidget {
   const _NoDataState();
 

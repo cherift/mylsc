@@ -307,7 +307,10 @@
       "benne": "Benne",
       "plateau": "Plateau",
       "citerne": "Citerne",
-      "frigorifique": "Frigorifique"
+      "frigorifique": "Frigorifique",
+      "pickup": "Pick-up",
+      "machine": "Machine",
+      "generateur": "Générateur"
     },
     "customizeColumns": {
       "title": "Personnaliser les colonnes",
@@ -344,7 +347,7 @@
         "required": "Ce champ est obligatoire",
         "yearInvalid": "L'année doit être entre 1900 et {year}",
         "kmInvalid": "Le kilométrage initial ne peut pas être supérieur au kilométrage actuel",
-        "poidsAVideInvalid": "Poids à vide invalide (entre 1 000 et 60 000 kg)"
+        "poidsAVideInvalid": "Poids à vide invalide (entre 100 et 60 000 kg)"
       },
       "success": "Camion créé avec succès !",
       "error": "Erreur lors de la création du camion"
@@ -1432,7 +1435,9 @@
       "markError": "Impossible de marquer les alertes",
       "showOnMap": "Voir sur la carte",
       "empty": "Aucune alerte pour ces filtres.",
-      "limit": "limite"
+      "limit": "limite",
+      "duration": "Durée",
+      "durationOngoing": "en cours"
     },
     "total": "Total",
     "searchHint": "Plaque, n° interne, IMEI, chauffeur…",
@@ -1603,7 +1608,9 @@
         "type": "Type",
         "label": "Détail",
         "speed": "Vitesse (km/h)",
-        "read": "Lue"
+        "read": "Lue",
+        "maxSpeedDuration": "Durée excès max",
+        "duration": "Durée"
       },
       "alertsView": "Alertes",
       "alertsDetail": "Détail des alertes",
@@ -1738,6 +1745,7 @@
         "sessionExpired": "Votre session a expiré : saisissez à nouveau le mot de passe.",
         "network": "Connexion impossible pour le moment. Nouvel essai automatique."
       }
-    }
+    },
+    "loadingPositions": "Chargement des positions…"
   }
 }

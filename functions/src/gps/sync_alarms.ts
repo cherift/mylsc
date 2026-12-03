@@ -1,7 +1,9 @@
 import { FieldValue, Timestamp, getFirestore } from "firebase-admin/firestore";
+import { logger } from "firebase-functions/v2";
 import { COL, whatsGps } from "../config";
 import { WhatsGpsAlarm } from "../whatsgps/types";
 import { CRITICAL_CATEGORIES, alarmCategory, alarmLabel } from "./alarm_types";
+import { computeAlertDurations, hasDuration } from "./alert_durations";
 import { isValidPosition, toNumber } from "./status";
 
 const PAGE_SIZE = 100;
@@ -28,6 +30,19 @@ export function parseAlarmTime(value: unknown): number | null {
  * statut lu/non lu d'une alerte existante n'est jamais écrasé.
  */
 export async function syncAlarmsOnce(): Promise<Record<string, number>> {
+  const result = await importAlarms();
+  // Durée des alertes (excès de vitesse, zones) : lecture Firestore seule, sans
+  // quota WhatsGPS ; un échec n'empêche pas l'import des alarmes.
+  try {
+    const d = await computeAlertDurations(getFirestore());
+    return { ...result, durationsDone: d.done ?? 0, durationsPending: d.pending ?? 0 };
+  } catch (err) {
+    logger.warn("[gps-alarms] durées non calculées", { message: (err as Error).message });
+    return result;
+  }
+}
+
+async function importAlarms(): Promise<Record<string, number>> {
   const db = getFirestore();
   const stateRef = db.collection(COL.config).doc("sync_alarms");
   const state = await stateRef.get();
@@ -98,6 +113,7 @@ export async function syncAlarmsOnce(): Promise<Record<string, number>> {
       remark: alarm.remark || null,
       time: Timestamp.fromMillis(time),
       isRead: false,
+      ...(hasDuration(category, refs[i].id) ? { durationStatus: "pending", durationSec: null } : {}),
       createdAt: FieldValue.serverTimestamp(),
     });
     created++;

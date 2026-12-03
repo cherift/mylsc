@@ -318,6 +318,9 @@ function writeZoneEvent(
     remark: null,
     time: Timestamp.fromMillis(event.time),
     isRead: false,
+    // Durée du passage, complétée à la sortie de zone (alert_durations.ts)
+    durationStatus: "pending",
+    durationSec: null,
     createdAt: FieldValue.serverTimestamp(),
   });
 }
