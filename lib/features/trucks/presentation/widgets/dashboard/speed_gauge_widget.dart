@@ -5,9 +5,10 @@ import '../../../../../core/theme/app_theme.dart';
 
 /// Widget de jauge de vitesse moderne
 class SpeedGaugeWidget extends StatelessWidget {
-
   const SpeedGaugeWidget({
-    required this.currentSpeed, required this.maxSpeed, super.key,
+    required this.currentSpeed,
+    required this.maxSpeed,
+    super.key,
   });
   final double currentSpeed;
   final double maxSpeed;
@@ -31,18 +32,20 @@ class SpeedGaugeWidget extends StatelessWidget {
         ),
         borderRadius: BorderRadius.circular(AppRadius.lg),
         border: Border.all(
-          color: isFast
-              ? AppColors.error.withValues(alpha: 0.5)
-              : AppColors.surfaceBorder,
+          color: isFast ? AppColors.error.withValues(alpha: 0.5) : AppColors.surfaceBorder,
         ),
       ),
       child: Column(
         children: [
-          // Header
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          // En-tête : le badge passe sous le titre si la jauge est étroite.
+          Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: AppSpacing.xs,
+            runSpacing: AppSpacing.xs,
             children: [
               Row(
+                mainAxisSize: MainAxisSize.min,
                 children: [
                   Icon(
                     Iconsax.speedometer,
@@ -54,12 +57,15 @@ class SpeedGaugeWidget extends StatelessWidget {
                     size: 20,
                   ),
                   const SizedBox(width: AppSpacing.sm),
-                  const Text(
-                    'Vitesse',
-                    style: TextStyle(
-                      color: AppColors.textSecondary,
-                      fontSize: 14,
-                      fontWeight: FontWeight.w500,
+                  const Flexible(
+                    child: Text(
+                      'Vitesse',
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: AppColors.textSecondary,
+                        fontSize: 14,
+                        fontWeight: FontWeight.w500,
+                      ),
                     ),
                   ),
                 ],
@@ -94,16 +100,19 @@ class SpeedGaugeWidget extends StatelessWidget {
                       ),
                     ),
                     const SizedBox(width: 4),
-                    Text(
-                      isMoving ? 'EN MOUVEMENT' : 'ARRET',
-                      style: TextStyle(
-                        color: isMoving
-                            ? isFast
-                                ? AppColors.error
-                                : AppColors.success
-                            : AppColors.textMuted,
-                        fontSize: 10,
-                        fontWeight: FontWeight.bold,
+                    Flexible(
+                      child: Text(
+                        overflow: TextOverflow.ellipsis,
+                        isMoving ? 'EN MOUVEMENT' : 'ARRET',
+                        style: TextStyle(
+                          color: isMoving
+                              ? isFast
+                                  ? AppColors.error
+                                  : AppColors.success
+                              : AppColors.textMuted,
+                          fontSize: 10,
+                          fontWeight: FontWeight.bold,
+                        ),
                       ),
                     ),
                   ],
@@ -114,42 +123,53 @@ class SpeedGaugeWidget extends StatelessWidget {
           const SizedBox(height: AppSpacing.lg),
 
           // Jauge circulaire
-          SizedBox(
-            width: 120,
-            height: 120,
-            child: CustomPaint(
-              painter: _SpeedGaugePainter(
-                speedRatio: speedRatio,
-                isMoving: isMoving,
-                isFast: isFast,
-              ),
-              child: Center(
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Text(
-                      '${currentSpeed.round()}',
-                      style: TextStyle(
-                        color: isMoving
-                            ? isFast
-                                ? AppColors.error
-                                : AppColors.textPrimary
-                            : AppColors.textMuted,
-                        fontSize: 28,
-                        fontWeight: FontWeight.bold,
+          LayoutBuilder(
+            builder: (context, c) {
+              final size = math.min(120.0, c.maxWidth);
+              return SizedBox(
+                width: size,
+                height: size,
+                child: FittedBox(
+                  child: SizedBox(
+                    width: 120,
+                    height: 120,
+                    child: CustomPaint(
+                      painter: _SpeedGaugePainter(
+                        speedRatio: speedRatio,
+                        isMoving: isMoving,
+                        isFast: isFast,
+                      ),
+                      child: Center(
+                        child: Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Text(
+                              '${currentSpeed.round()}',
+                              style: TextStyle(
+                                color: isMoving
+                                    ? isFast
+                                        ? AppColors.error
+                                        : AppColors.textPrimary
+                                    : AppColors.textMuted,
+                                fontSize: 28,
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                            const Text(
+                              'km/h',
+                              style: TextStyle(
+                                color: AppColors.textSecondary,
+                                fontSize: 12,
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
                     ),
-                    const Text(
-                      'km/h',
-                      style: TextStyle(
-                        color: AppColors.textSecondary,
-                        fontSize: 12,
-                      ),
-                    ),
-                  ],
+                  ),
                 ),
-              ),
-            ),
+              );
+            },
           ),
           const SizedBox(height: AppSpacing.md),
 
@@ -163,11 +183,14 @@ class SpeedGaugeWidget extends StatelessWidget {
                 color: isMoving ? AppColors.success : AppColors.textMuted,
               ),
               const SizedBox(width: 4),
-              Text(
-                isMoving ? 'GPS actif' : 'GPS en veille',
-                style: TextStyle(
-                  color: isMoving ? AppColors.textSecondary : AppColors.textMuted,
-                  fontSize: 12,
+              Flexible(
+                child: Text(
+                  isMoving ? 'GPS actif' : 'GPS en veille',
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: isMoving ? AppColors.textSecondary : AppColors.textMuted,
+                    fontSize: 12,
+                  ),
                 ),
               ),
             ],
@@ -179,7 +202,6 @@ class SpeedGaugeWidget extends StatelessWidget {
 }
 
 class _SpeedGaugePainter extends CustomPainter {
-
   _SpeedGaugePainter({
     required this.speedRatio,
     required this.isMoving,
@@ -269,7 +291,6 @@ class _SpeedGaugePainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant _SpeedGaugePainter oldDelegate) {
-    return oldDelegate.speedRatio != speedRatio ||
-        oldDelegate.isMoving != isMoving;
+    return oldDelegate.speedRatio != speedRatio || oldDelegate.isMoving != isMoving;
   }
 }

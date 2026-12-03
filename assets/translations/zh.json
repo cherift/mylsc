@@ -306,7 +306,10 @@
       "benne": "自卸车",
       "plateau": "平板车",
       "citerne": "罐车",
-      "frigorifique": "冷藏车"
+      "frigorifique": "冷藏车",
+      "pickup": "皮卡",
+      "machine": "工程机械",
+      "generateur": "发电机"
     },
     "customizeColumns": {
       "title": "自定义列",
@@ -343,7 +346,7 @@
         "required": "此字段为必填项",
         "yearInvalid": "年份必须在1900到{year}之间",
         "kmInvalid": "初始里程不能超过当前里程",
-        "poidsAVideInvalid": "空车重量无效（1,000 至 60,000 kg）"
+        "poidsAVideInvalid": "空车重量无效（100 至 60,000 kg）"
       },
       "success": "卡车创建成功！",
       "error": "创建卡车时出错"
@@ -1390,7 +1393,9 @@
       "markError": "无法标记警报",
       "showOnMap": "在地图上查看",
       "empty": "没有符合筛选条件的警报。",
-      "limit": "限速"
+      "limit": "限速",
+      "duration": "持续",
+      "durationOngoing": "进行中"
     },
     "total": "总数",
     "searchHint": "车牌、内部编号、IMEI、司机…",
@@ -1561,7 +1566,9 @@
         "type": "类型",
         "label": "详情",
         "speed": "速度（公里/小时）",
-        "read": "已读"
+        "read": "已读",
+        "maxSpeedDuration": "最高超速持续时间",
+        "duration": "持续时间"
       },
       "alertsView": "报警",
       "alertsDetail": "报警明细",
@@ -1696,6 +1703,7 @@
         "sessionExpired": "会话已过期，请重新输入密码。",
         "network": "暂时无法连接，将自动重试。"
       }
-    }
+    },
+    "loadingPositions": "正在加载位置…"
   }
 }

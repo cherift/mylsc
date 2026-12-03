@@ -60,6 +60,8 @@ class GpsAlertModel {
     this.message,
     this.isRead = false,
     this.readBy,
+    this.durationSec,
+    this.durationStatus,
   });
 
   factory GpsAlertModel.fromJson(Map<String, dynamic> json, {required String id}) {
@@ -85,6 +87,8 @@ class GpsAlertModel {
       time: time is Timestamp ? time.toDate() : DateTime.now(),
       isRead: json['isRead'] as bool? ?? false,
       readBy: json['readBy'] as String?,
+      durationSec: (json['durationSec'] as num?)?.toInt(),
+      durationStatus: json['durationStatus'] as String?,
     );
   }
 
@@ -112,6 +116,18 @@ class GpsAlertModel {
   final DateTime time;
   final bool isRead;
   final String? readBy;
+
+  /// Durée de l'alerte, calculée par les Cloud Functions (`alert_durations.ts`) :
+  /// épisode d'excès de vitesse ou passage en zone.
+  final int? durationSec;
+
+  /// `pending` (en cours / pas encore calculée), `done`, `none` (sans durée).
+  final String? durationStatus;
+
+  Duration? get duration => durationSec == null ? null : Duration(seconds: durationSec!);
+
+  /// L'épisode n'est pas terminé (camion encore en excès ou dans la zone).
+  bool get durationPending => durationStatus == 'pending';
 
   bool get isSystem => source == 'system';
   LatLng? get position => lat != null && lon != null ? LatLng(lat!, lon!) : null;

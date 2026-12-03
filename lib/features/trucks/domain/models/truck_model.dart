@@ -1,13 +1,16 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 
-/// Type de camion
+/// Type de véhicule (camions, véhicules légers et engins)
 enum TruckType {
   porteur('Porteur'),
   tracteurRoutier('Tracteur routier'),
   benne('Benne'),
   plateau('Plateau'),
   citerne('Citerne'),
-  frigorifique('Frigorifique');
+  frigorifique('Frigorifique'),
+  pickup('Pick-up'),
+  machine('Machine'),
+  generateur('Générateur');
 
   const TruckType(this.label);
   final String label;
@@ -440,11 +443,12 @@ class TruckModel {
     return double.tryParse(trimmed.replaceAll(',', '.'));
   }
 
-  /// Champ facultatif ; s'il est saisi : nombre entre 1 000 et 60 000 kg
+  /// Champ facultatif ; s'il est saisi : nombre entre 100 et 60 000 kg
+  /// (100 kg minimum pour les petits générateurs)
   static String? validatePoidsAVide(String? value, String errorMessage) {
     if (value == null || value.trim().isEmpty) return null;
     final kg = parsePoidsAVide(value);
-    if (kg == null || kg < 1000 || kg > 60000) return errorMessage;
+    if (kg == null || kg < 100 || kg > 60000) return errorMessage;
     return null;
   }
 

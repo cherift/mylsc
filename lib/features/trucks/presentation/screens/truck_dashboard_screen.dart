@@ -433,22 +433,32 @@ class _TruckDashboardScreenState extends ConsumerState<TruckDashboardScreen> {
             ],
           ),
           const SizedBox(height: AppSpacing.lg),
-          Row(
-            children: [
-              Expanded(
-                child: FuelGaugeWidget(
-                  fuelLevel: _fuelLevel,
-                  capacity: _truck.capaciteReservoir ?? 400,
-                ),
-              ),
-              const SizedBox(width: AppSpacing.lg),
-              Expanded(
-                child: SpeedGaugeWidget(
-                  currentSpeed: _currentSpeed,
-                  maxSpeed: 120,
-                ),
-              ),
-            ],
+          // Côte à côte s'il y a la place, sinon l'une sous l'autre (mobile).
+          LayoutBuilder(
+            builder: (context, c) {
+              final fuel = FuelGaugeWidget(
+                fuelLevel: _fuelLevel,
+                capacity: _truck.capaciteReservoir ?? 400,
+              );
+              final speed = SpeedGaugeWidget(
+                currentSpeed: _currentSpeed,
+                maxSpeed: 120,
+              );
+              if (c.maxWidth < 420) {
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [fuel, const SizedBox(height: AppSpacing.md), speed],
+                );
+              }
+              return Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(child: fuel),
+                  const SizedBox(width: AppSpacing.lg),
+                  Expanded(child: speed),
+                ],
+              );
+            },
           ),
         ],
       ),

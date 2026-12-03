@@ -53,6 +53,7 @@ class _GpsSharedTrackingScreenState extends ConsumerState<GpsSharedTrackingScree
   bool _showLabels = true;
   String? _selectedCarId;
   GpsMapStyle _style = GpsMapStyle.hybrid;
+  final _tiles = GpsTileLayersMemo();
 
   String get _prefsKey => 'gps_share_session_${widget.shareId}';
 
@@ -546,7 +547,7 @@ class _GpsSharedTrackingScreenState extends ConsumerState<GpsSharedTrackingScree
             },
           ),
           children: [
-            if (ref.watch(gpsMapTilesEnabledProvider)) ...gpsTileLayers(_style),
+            if (ref.watch(gpsMapTilesEnabledProvider)) ..._tiles.of(_style),
             MarkerLayer(
               markers: [
                 for (final v in positioned)

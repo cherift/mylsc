@@ -25,8 +25,9 @@ class _GpsTrackingScreenState extends ConsumerState<GpsTrackingScreen>
   TabController? _tabs;
   int _length = 0;
 
-  /// L'onglet « Partages » n'existe que pour la direction : le contrôleur suit le
-  /// nombre d'onglets (l'ancien est libéré après l'image, une fois détaché).
+  /// Les onglets « Zones » (masqué au superviseur flotte) et « Partages »
+  /// (direction) dépendent du rôle : le contrôleur suit le nombre d'onglets
+  /// (l'ancien est libéré après l'image, une fois détaché).
   TabController _controller(int length) {
     final current = _tabs;
     if (current != null && _length == length) return current;
@@ -52,7 +53,8 @@ class _GpsTrackingScreenState extends ConsumerState<GpsTrackingScreen>
     final l10n = AppLocalizations.of(context);
     final unread = ref.watch(gpsUnreadAlertsCountProvider);
     final canShare = ref.watch(gpsCanShareProvider);
-    final tabs = _controller(canShare ? 5 : 4);
+    final showZones = ref.watch(gpsShowZonesTabProvider);
+    final tabs = _controller(3 + (showZones ? 1 : 0) + (canShare ? 1 : 0));
 
     return ColoredBox(
       color: AppColors.background,
@@ -108,17 +110,18 @@ class _GpsTrackingScreenState extends ConsumerState<GpsTrackingScreen>
                     ],
                   ),
                 ),
-                Tab(
-                  height: 52,
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      const Icon(Iconsax.location_tick, size: 18),
-                      const SizedBox(width: 6),
-                      Text(l10n.translate('gps.tabs.zones')),
-                    ],
+                if (showZones)
+                  Tab(
+                    height: 52,
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Icon(Iconsax.location_tick, size: 18),
+                        const SizedBox(width: 6),
+                        Text(l10n.translate('gps.tabs.zones')),
+                      ],
+                    ),
                   ),
-                ),
                 Tab(
                   height: 52,
                   child: Row(
@@ -153,7 +156,7 @@ class _GpsTrackingScreenState extends ConsumerState<GpsTrackingScreen>
               children: [
                 const GpsLiveView(),
                 const GpsAlertsView(),
-                const GpsZonesView(),
+                if (showZones) const GpsZonesView(),
                 const GpsStatsView(),
                 if (canShare) const GpsSharesView(),
               ],

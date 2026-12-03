@@ -300,6 +300,7 @@ class _AlertTile extends StatelessWidget {
       GpsFormat.time(a.time),
       if (a.speed != null && a.speed! > 0) GpsFormat.speed(a.speed!),
       if (a.speedLimit != null) '${l10n.translate('gps.alerts.limit')} ${a.speedLimit!.round()} km/h',
+      if (GpsFormat.alertDuration(l10n, a) case final d?) '${l10n.translate('gps.alerts.duration')} $d',
       if (a.zoneName != null) a.zoneName!,
       if (a.message != null) a.message!,
     ];

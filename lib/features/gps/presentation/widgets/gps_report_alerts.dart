@@ -106,6 +106,7 @@ GpsStatsTable gpsReportAlertsDetailTable(
       l10n.translate('gps.stats.col.type'),
       l10n.translate('gps.stats.col.label'),
       l10n.translate('gps.stats.col.speed'),
+      l10n.translate('gps.stats.col.duration'),
       l10n.translate('gps.stats.col.critical'),
       l10n.translate('gps.stats.col.read'),
     ],
@@ -122,6 +123,7 @@ GpsStatsTable gpsReportAlertsDetailTable(
             if (alerts[i].$2.zoneName != null) alerts[i].$2.zoneName!,
           ].where((s) => s.isNotEmpty).join(' · '),
           speed(alerts[i].$2.speed),
+          GpsFormat.alertDuration(l10n, alerts[i].$2) ?? '',
           yesNo(alerts[i].$2.critical),
           yesNo(alerts[i].$2.isRead),
         ],
@@ -617,6 +619,7 @@ class _AlertLine extends StatelessWidget {
       GpsFormat.dateTimeSec(a.time),
       if (a.speed != null && a.speed! > 0) GpsFormat.speed(a.speed!),
       if (a.speedLimit != null) '${l10n.translate('gps.alerts.limit')} ${a.speedLimit!.round()} km/h',
+      if (GpsFormat.alertDuration(l10n, a) case final d?) '${l10n.translate('gps.alerts.duration')} $d',
       if (a.zoneName != null) a.zoneName!,
       if (title != a.label && a.label.isNotEmpty) a.label,
     ];

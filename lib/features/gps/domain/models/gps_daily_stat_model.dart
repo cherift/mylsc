@@ -98,6 +98,7 @@ class GpsDeviceStatRow {
     required this.daysWithData,
     required this.provisional,
     this.maxOverSpeed,
+    this.maxOverSpeedDuration,
   });
 
   final GpsDeviceModel device;
@@ -106,6 +107,9 @@ class GpsDeviceStatRow {
 
   /// Vitesse la plus élevée relevée dans les alarmes d'excès de vitesse (km/h).
   final double? maxOverSpeed;
+
+  /// Durée de l'excès de vitesse à la vitesse maximale (null : non calculée).
+  final Duration? maxOverSpeedDuration;
   final int stopCount;
 
   /// Jours de la période pour lesquels une statistique existe.
@@ -156,8 +160,14 @@ class GpsStatsReport {
       if (a.category != GpsAlertCategory.overspeed || a.carId == null || speed == null || speed <= 0) continue;
       final t = a.time.toUtc();
       final dayKey = '${a.carId}_${GpsDailyStatModel.dayKey(DateTime.utc(t.year, t.month, t.day))}';
-      if (speed > (_maxOverSpeedByCar[a.carId!] ?? 0)) _maxOverSpeedByCar[a.carId!] = speed;
-      if (speed > (_maxOverSpeedByDay[dayKey] ?? 0)) _maxOverSpeedByDay[dayKey] = speed;
+      if (speed > (_maxOverSpeedByCar[a.carId!] ?? 0)) {
+        _maxOverSpeedByCar[a.carId!] = speed;
+        _maxOverSpeedAlertByCar[a.carId!] = a;
+      }
+      if (speed > (_maxOverSpeedByDay[dayKey] ?? 0)) {
+        _maxOverSpeedByDay[dayKey] = speed;
+        _maxOverSpeedAlertByDay[dayKey] = a;
+      }
     }
     rows = [
       for (final d in devices)
@@ -168,6 +178,7 @@ class GpsStatsReport {
             km: stats.fold(0.0, (sum, s) => sum + (s.km ?? 0)),
             overSpeedCount: stats.fold(0, (sum, s) => sum + (s.overSpeedCount ?? 0)),
             maxOverSpeed: _maxOverSpeedByCar[d.carId],
+            maxOverSpeedDuration: _maxOverSpeedAlertByCar[d.carId]?.duration,
             stopCount: stats.fold(0, (sum, s) => sum + (s.stopCount ?? 0)),
             daysWithData: stats.length,
             provisional: stats.any((s) => s.isProvisional),
@@ -178,6 +189,21 @@ class GpsStatsReport {
 
   final _maxOverSpeedByCar = <String, double>{};
   final _maxOverSpeedByDay = <String, double>{};
+  final _maxOverSpeedAlertByCar = <String, GpsAlertModel>{};
+  final _maxOverSpeedAlertByDay = <String, GpsAlertModel>{};
+
+  /// Durée de l'excès de vitesse le plus rapide d'une balise un jour donné.
+  Duration? maxOverSpeedDurationOn(String carId, DateTime day) =>
+      _maxOverSpeedAlertByDay['${carId}_${GpsDailyStatModel.dayKey(day)}']?.duration;
+
+  /// Durée de l'excès de vitesse le plus rapide de la période (toutes balises).
+  Duration? get maxOverSpeedDuration {
+    GpsAlertModel? best;
+    for (final a in _maxOverSpeedAlertByCar.values) {
+      if (best == null || (a.speed ?? 0) > (best.speed ?? 0)) best = a;
+    }
+    return best?.duration;
+  }
 
   /// Vitesse maximale des excès d'une balise un jour donné (alarmes reçues).
   double? maxOverSpeedOn(String carId, DateTime day) =>

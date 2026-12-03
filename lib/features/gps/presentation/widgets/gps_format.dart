@@ -1,6 +1,7 @@
 import 'package:intl/intl.dart';
 
 import '../../../../core/i18n/app_localizations.dart';
+import '../../domain/models/gps_alert_model.dart';
 
 /// Mise en forme commune des écrans GPS.
 class GpsFormat {
@@ -36,6 +37,15 @@ class GpsFormat {
     final d = DateTime.now().difference(t);
     if (d.inSeconds < 60) return l10n.translate('gps.justNow');
     return l10n.translate('gps.ago').replaceAll('{d}', duration(d));
+  }
+
+  /// Durée d'une alerte (excès de vitesse, passage en zone) : « 4 min »,
+  /// « en cours » si l'épisode n'est pas terminé, null si sans objet.
+  static String? alertDuration(AppLocalizations l10n, GpsAlertModel a) {
+    final d = a.duration;
+    if (d != null) return duration(d);
+    if (a.durationPending) return l10n.translate('gps.alerts.durationOngoing');
+    return null;
   }
 
   /// Point cardinal à partir du cap (0 = N).

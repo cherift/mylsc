@@ -4,10 +4,13 @@ import 'package:iconsax/iconsax.dart';
 import '../../../../../core/theme/app_theme.dart';
 
 /// Widget de jauge de carburant moderne
-class FuelGaugeWidget extends StatelessWidget { // Capacité en litres
+class FuelGaugeWidget extends StatelessWidget {
+  // Capacité en litres
 
   const FuelGaugeWidget({
-    required this.fuelLevel, required this.capacity, super.key,
+    required this.fuelLevel,
+    required this.capacity,
+    super.key,
   });
   final double fuelLevel; // 0.0 à 1.0
   final int capacity;
@@ -40,11 +43,15 @@ class FuelGaugeWidget extends StatelessWidget { // Capacité en litres
       ),
       child: Column(
         children: [
-          // Header
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          // En-tête : le badge passe sous le titre si la jauge est étroite.
+          Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: AppSpacing.xs,
+            runSpacing: AppSpacing.xs,
             children: [
               Row(
+                mainAxisSize: MainAxisSize.min,
                 children: [
                   Icon(
                     Iconsax.gas_station,
@@ -56,12 +63,15 @@ class FuelGaugeWidget extends StatelessWidget { // Capacité en litres
                     size: 20,
                   ),
                   const SizedBox(width: AppSpacing.sm),
-                  const Text(
-                    'Carburant',
-                    style: TextStyle(
-                      color: AppColors.textSecondary,
-                      fontSize: 14,
-                      fontWeight: FontWeight.w500,
+                  const Flexible(
+                    child: Text(
+                      'Carburant',
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: AppColors.textSecondary,
+                        fontSize: 14,
+                        fontWeight: FontWeight.w500,
+                      ),
                     ),
                   ),
                 ],
@@ -73,12 +83,13 @@ class FuelGaugeWidget extends StatelessWidget { // Capacité en litres
                     vertical: 2,
                   ),
                   decoration: BoxDecoration(
-                    color: (isCritical ? AppColors.error : AppColors.warning)
-                        .withValues(alpha: 0.15),
+                    color:
+                        (isCritical ? AppColors.error : AppColors.warning).withValues(alpha: 0.15),
                     borderRadius: BorderRadius.circular(AppRadius.full),
                   ),
                   child: Text(
                     isCritical ? 'CRITIQUE' : 'BAS',
+                    overflow: TextOverflow.ellipsis,
                     style: TextStyle(
                       color: isCritical ? AppColors.error : AppColors.warning,
                       fontSize: 10,
@@ -91,42 +102,53 @@ class FuelGaugeWidget extends StatelessWidget { // Capacité en litres
           const SizedBox(height: AppSpacing.lg),
 
           // Jauge circulaire
-          SizedBox(
-            width: 120,
-            height: 120,
-            child: CustomPaint(
-              painter: _FuelGaugePainter(
-                fuelLevel: fuelLevel,
-                isLow: isLow,
-                isCritical: isCritical,
-              ),
-              child: Center(
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Text(
-                      '${(fuelLevel * 100).round()}%',
-                      style: TextStyle(
-                        color: isCritical
-                            ? AppColors.error
-                            : isLow
-                                ? AppColors.warning
-                                : AppColors.textPrimary,
-                        fontSize: 24,
-                        fontWeight: FontWeight.bold,
+          LayoutBuilder(
+            builder: (context, c) {
+              final size = math.min(120.0, c.maxWidth);
+              return SizedBox(
+                width: size,
+                height: size,
+                child: FittedBox(
+                  child: SizedBox(
+                    width: 120,
+                    height: 120,
+                    child: CustomPaint(
+                      painter: _FuelGaugePainter(
+                        fuelLevel: fuelLevel,
+                        isLow: isLow,
+                        isCritical: isCritical,
+                      ),
+                      child: Center(
+                        child: Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Text(
+                              '${(fuelLevel * 100).round()}%',
+                              style: TextStyle(
+                                color: isCritical
+                                    ? AppColors.error
+                                    : isLow
+                                        ? AppColors.warning
+                                        : AppColors.textPrimary,
+                                fontSize: 24,
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                            Text(
+                              '$currentLiters L',
+                              style: const TextStyle(
+                                color: AppColors.textSecondary,
+                                fontSize: 12,
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
                     ),
-                    Text(
-                      '$currentLiters L',
-                      style: const TextStyle(
-                        color: AppColors.textSecondary,
-                        fontSize: 12,
-                      ),
-                    ),
-                  ],
+                  ),
                 ),
-              ),
-            ),
+              );
+            },
           ),
           const SizedBox(height: AppSpacing.md),
 
@@ -145,7 +167,6 @@ class FuelGaugeWidget extends StatelessWidget { // Capacité en litres
 }
 
 class _FuelGaugePainter extends CustomPainter {
-
   _FuelGaugePainter({
     required this.fuelLevel,
     required this.isLow,
